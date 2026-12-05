@@ -1,5 +1,9 @@
 # Change Log
 
+## Unreleased (2026-12-05)
+
+- Change the license from LGPL-3.0 to Apache-2.0
+
 ## v0.2.0 (2026-11-18)
 
 - Raise package exceptions for invalid arguments and ambiguous channel selection,

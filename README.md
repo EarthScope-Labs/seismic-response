@@ -192,4 +192,4 @@ ruff format src tests tools
 reference results (the latter needs a built C evalresp). `tests/pyodide/` holds the WebAssembly smoke
 test run in CI; see `.github/workflows/tests.yml`.
 
-The package is distributed under the GNU Lesser General Public License, version 3 (see `LICENSE`), the same license as evalresp.
+The package is distributed under the Apache License, version 2.0 (see `LICENSE`).

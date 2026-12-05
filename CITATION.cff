@@ -13,7 +13,7 @@ authors:
     given-names: Chad
     orcid: "https://orcid.org/0000-0002-6184-3568"
     affiliation: "EarthScope Consortium"
-license: LGPL-3.0-only
+license: Apache-2.0
 repository-code: "https://github.com/EarthScope-Labs/seismic-response"
 url: "https://earthscope-labs.github.io/seismic-response/"
 keywords:
