@@ -1,0 +1,17 @@
+112,Error,II,,,,1986-01-01T00:00:00,2500-12-31T23:59:59,Sta: KDAK endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 01] invalid input units M/S
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 03] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 04] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 04] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 05] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 05] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 06] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 06] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 07] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 07] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 08] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 08] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 09] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 09] invalid output units COUNTS
+410,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,InstrumentSensitivity/value is required
+

@@ -1,4 +1,4 @@
-// Smoke test: the package must import and give evalresp's numbers under Pyodide (WebAssembly).
+// Smoke test: the package must import, give evalresp's numbers and validate StationXML under Pyodide (WebAssembly).
 //
 //   python -m seismic_response.gui --build web-dist     # builds seismic_response.zip
 //   cd tests/pyodide && npm install && node smoke.mjs ../../web-dist ../data/real
@@ -55,5 +55,16 @@ const xml = fs.readFileSync(path.join(dataDir, "station-3.xml"), "latin1");
 const loaded = call("load", "station-3.xml", xml);
 check("load StationXML", loaded.ok && loaded.added === 1, JSON.stringify(loaded));
 check("errors are reported, not thrown", call("load", "bad.txt", "not a response").ok === false);
+
+// Validation needs lxml, a package that ships with Pyodide; the page loads it the same way.
+check("evaluation does not import lxml", py.runPython("import sys; 'lxml' in sys.modules") === false);
+await py.loadPackage("lxml");
+const report = call("validate", loaded.load, JSON.stringify({ ignore_warnings: true }));
+check("validate StationXML", report.ok && report.passed && report.networks[0] === "ZH:ZHunknown", JSON.stringify(report));
+const warnings = call("validate", loaded.load, "{}");
+check("validation warnings", warnings.ok && warnings.warnings > 0 && warnings.violations[0].rule === 304, JSON.stringify(warnings).slice(0, 300));
+const invalid = call("load", "invalid.xml", '<FDSNStationXML xmlns="http://www.fdsn.org/xml/station/1" schemaVersion="1.1"><Source>x</Source></FDSNStationXML>');
+const schema = call("validate", invalid.load);
+check("schema errors", schema.ok === false && schema.schema === true, JSON.stringify(schema));
 
 process.exit(failures ? 1 : 0);

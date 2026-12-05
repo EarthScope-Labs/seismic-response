@@ -1,0 +1,3 @@
+333,Warning,XX,TPASS,BDE,30,2018-08-06T00:00:00,2500-12-31T23:59:59,Invalid channel orientation: azimuth: 0.0 for BDE
+415,Error,XX,TPASS,BDE,30,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 01] includes a Polynomial so InstrumentPolynomial must be included
+

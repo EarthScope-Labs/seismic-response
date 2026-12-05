@@ -1,0 +1,14 @@
+112,Error,AU,,,,1994-01-01T00:00:00,2500-12-31T23:59:59,Sta: MCQ endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+401,Error,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,Stage sequence number [3] is invalid [2] is expected
+401,Error,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,Stage sequence number [5] is invalid [3] is expected
+401,Error,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,Stage sequence number [7] is invalid [4] is expected
+401,Error,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,Stage sequence number [9] is invalid [5] is expected
+402,Warning,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,[stage 01] invalid input units M/S
+402,Error,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,[stage 05] invalid input units VVV
+402,Warning,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,[stage 05] invalid output units COUNTS
+402,Warning,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,[stage 07] invalid input units COUNTS
+402,Warning,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,[stage 07] invalid output units COUNTS
+402,Warning,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,[stage 09] invalid input units COUNTS
+402,Warning,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,[stage 09] invalid output units COUNTS
+403,Error,AU,MCQ,BHZ,,2004-06-28T00:00:00,2008-04-27T23:59:59,Stage [05] input unit VVV must equal stage [01] output unit V
+

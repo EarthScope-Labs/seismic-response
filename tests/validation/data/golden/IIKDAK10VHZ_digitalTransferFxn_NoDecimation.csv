@@ -1,0 +1,16 @@
+112,Error,II,,,,1986-01-01T00:00:00,2500-12-31T23:59:59,Sta: KDAK endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 01] invalid input units M/S
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 03] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 04] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 04] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 05] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 05] invalid output units COUNTS
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 06] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 06] invalid output units COUNTS
+404,Error,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 03] must include StageGain and Decimation
+404,Error,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 04] must include StageGain and Decimation
+404,Error,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 05] must include StageGain and Decimation
+404,Error,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 06] must include StageGain and Decimation
+420,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,Response does not include decimation
+421,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,Decimation cannot be null
+

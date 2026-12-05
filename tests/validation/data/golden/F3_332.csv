@@ -1,0 +1,22 @@
+334,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Invalid channel orientation: azimuth: 17.0 dip: 84.0 for BDZ
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 01] invalid input units PA
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 03] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 04] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 04] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 05] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 05] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 06] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 06] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 07] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 07] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 08] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 08] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 09] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 09] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 10] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 10] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 11] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 11] invalid output units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 12] invalid input units COUNTS
+402,Warning,XX,TPASS,BDZ,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 12] invalid output units COUNTS
+

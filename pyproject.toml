@@ -5,13 +5,13 @@ build-backend = "hatchling.build"
 [project]
 name = "seismic-response"
 dynamic = ["version"]
-description = "Evaluate seismological instrument responses (StationXML, SEED RESP) with evalresp-compatible output"
+description = "Evaluate seismological instrument responses (StationXML, SEED RESP) with evalresp-compatible output, and validate StationXML"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{ name = "EarthScope Consortium" }]
-keywords = ["seismology", "instrument response", "evalresp", "StationXML", "SEED", "RESP", "FDSN"]
+keywords = ["seismology", "instrument response", "evalresp", "StationXML", "SEED", "RESP", "FDSN", "validation"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Intended Audience :: Science/Research",
@@ -27,9 +27,10 @@ classifiers = [
     "Operating System :: MacOS",
     "Operating System :: Microsoft :: Windows",
 ]
-# The core library is deliberately pure Python with no third-party
-# dependencies so that it runs unchanged under Pyodide (WebAssembly).
-dependencies = []
+# Response evaluation is pure Python and never imports lxml, so it runs unchanged
+# under Pyodide (WebAssembly). StationXML validation (seismic_response.validation)
+# uses lxml for the schema check; Pyodide ships lxml as a loadable package.
+dependencies = ["lxml>=4.9"]
 
 [project.optional-dependencies]
 # Native desktop window for the GUI (otherwise the default browser is used).
@@ -41,6 +42,7 @@ dev = ["pytest>=9", "ruff>=0.17", "build>=1.6", "twine>=7"]
 seismic-response = "seismic_response.cli:main"
 # Drop-in replacement for the C evalresp command line.
 pyevalresp = "seismic_response.cli:evalresp_main"
+stationxml-validator = "seismic_response.validation.cli:main"
 
 [tool.hatch.version]
 path = "src/seismic_response/__init__.py"
@@ -49,7 +51,7 @@ path = "src/seismic_response/__init__.py"
 packages = ["src/seismic_response"]
 
 [tool.hatch.build.targets.sdist]
-include = ["/src", "/tests", "/tools", "/README.md", "/pyproject.toml"]
+include = ["/src", "/tests", "/tools", "/README.md", "/validation-deviations.md", "/pyproject.toml"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -66,3 +68,4 @@ ignore = ["E741", "B905"]  # short names such as `l` are fine in the numerical c
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["E501", "B011"]
 "tools/*" = ["E501", "E402"]
+"src/seismic_response/validation/registry.py" = ["E501"]  # rule descriptions printed verbatim by --rules

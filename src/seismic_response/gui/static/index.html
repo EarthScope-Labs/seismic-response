@@ -57,6 +57,10 @@
       </details>
       <p id="loadMsg" class="msg" role="status"></p>
       <button type="button" id="clearBtn" title="Remove all loaded response metadata" disabled>Clear loaded responses</button>
+      <div id="validation" class="validation" hidden>
+        <span id="valLabel" class="field-label">Validate StationXML (FDSN schema and metadata rules)</span>
+        <ul id="valSources" class="val-sources" aria-labelledby="valLabel"></ul>
+      </div>
     </section>
 
     <section>
@@ -102,6 +106,21 @@
       <thead><tr><th class="usecol"><button type="button" id="useAll" class="mini" aria-label="Select or deselect all stages"></button></th><th>Stage</th><th>Type</th><th>Gain</th><th>Gain freq (Hz)</th><th>Units (in → out)</th><th>Rate (Hz)</th></tr></thead>
       <tbody></tbody>
     </table></div>
+
+    <div id="valResults" class="val-results" hidden>
+      <div class="val-head">
+        <h3 id="valTitle"></h3>
+        <span class="spacer"></span>
+        <label class="check"><input type="checkbox" id="valWarnings" checked> Show warnings</label>
+        <button type="button" id="valCsv" title="Download the violations as CSV, as stationxml-validator prints them">CSV</button>
+        <button type="button" id="valClose" aria-label="Close validation results">×</button>
+      </div>
+      <p id="valSummary" class="msg" role="status"></p>
+      <div class="tablewrap"><table id="valTable" hidden>
+        <thead><tr><th>Rule</th><th>Type</th><th>Net</th><th>Station</th><th>Loc</th><th>Channel</th><th>Epoch (UTC)</th><th>Message</th></tr></thead>
+        <tbody></tbody>
+      </table></div>
+    </div>
   </section>
 
   <aside class="controls controls-right" aria-label="Frequencies and options">
@@ -227,6 +246,15 @@
     <p>Lists each stage's type, gain, gain frequency, units (input → output) and sample rate. <em>Total</em>
       is stage 0, the reported overall sensitivity. Untick a stage to leave it out of the calculation;
       <em>All</em>/<em>None</em> toggles every stage. Coloured stage numbers match the overlay curves.</p>
+
+    <h3>StationXML validation</h3>
+    <p>Each loaded StationXML file or fetch is listed under <em>Validate StationXML</em> in section 1, including
+      files whose responses could not be read. <em>Validate</em> checks it against the FDSN StationXML 1.1 schema
+      and the EarthScope metadata rules (network, station, channel and response levels), as the
+      <code>stationxml-validator</code> command does. Violations are listed below the stage table by rule
+      number; click a channel to make that epoch current. <em>Show warnings</em> hides or shows warnings, and
+      <em>CSV</em> downloads the violations in the command's format. Temporary networks are listed with an
+      unknown year, because the FDSN networks service is not queried from the page.</p>
 
     <h3>Export</h3>
     <p>Text formats follow evalresp: <em>freq / amp / phase</em> (one file), <em>amplitude &amp; phase</em>

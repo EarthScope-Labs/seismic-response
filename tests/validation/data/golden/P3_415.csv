@@ -1,0 +1,5 @@
+402,Warning,XX,TPASS,LDI,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 01] invalid output units COUNTS
+402,Warning,XX,TPASS,LDI,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 02] invalid input units PA
+402,Warning,XX,TPASS,LDI,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 03] invalid output units COUNTS
+403,Error,XX,TPASS,LDI,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Stage [02] input unit PA must equal stage [01] output unit COUNTS
+

@@ -124,6 +124,82 @@ def test_export_text_formats():
     assert not json.loads(web_api.export_text(request(), "pdf"))["ok"]
 
 
+# ------------------------------------------------------------------ validation
+
+VALIDATION = DATA.parent / "validation" / "data"
+NOT_SCHEMA_VALID = (
+    b'<?xml version="1.0" encoding="UTF-8"?>\n'
+    b'<FDSNStationXML xmlns="http://www.fdsn.org/xml/station/1" schemaVersion="1.1">'
+    b"<Source>test</Source></FDSNStationXML>"
+)
+
+
+def test_validate_reports_violations_in_command_line_order():
+    load = json.loads(web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes()))["load"]
+    text = web_api.validate(load)
+    json.loads(text, parse_constant=lambda c: pytest.fail(f"non-JSON constant {c}"))
+    res = json.loads(text)
+    assert res["ok"] and res["load"] == load and res["name"] == "F1_220.xml"
+    assert res["passed"] is False and res["errors"] == 0 and res["warnings"] == len(res["violations"]) == 21
+    first = res["violations"][0]
+    assert set(first) == {"rule", "severity", "network", "station", "location", "channel", "start", "end", "message"}
+    assert (first["rule"], first["severity"], first["network"], first["station"]) == (222, "Warning", "XX", "TPASS")
+    assert [(v["rule"], v["message"]) for v in res["violations"]] == sorted(
+        (v["rule"], v["message"]) for v in res["violations"]
+    )
+    assert res["networks"] == ["XX:XXunknown"]  # temporary networks are not looked up
+
+
+def test_validate_options():
+    web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes())
+    assert json.loads(web_api.validate(0, json.dumps({"ignore_warnings": True})))["passed"] is True
+    res = json.loads(web_api.validate(0, json.dumps({"ignore_rules": [402]})))
+    assert {v["rule"] for v in res["violations"]} == {222}
+
+
+def test_validate_passed_document_from_decoded_text():
+    # The page hands over decoded text; the document declares ISO-8859-1.
+    text = (DATA / "real" / "station-3.xml").read_text("latin-1")
+    assert text.startswith('<?xml version="1.0" encoding="ISO-8859-1"?>')
+    web_api.load("station-3.xml", text)
+    res = json.loads(web_api.validate(0, json.dumps({"ignore_warnings": True})))
+    assert res["ok"] and res["passed"] and res["networks"] == ["ZH:ZHunknown"]
+
+
+def test_validate_schema_error():
+    # The response parser rejects the document, but it is kept for validation.
+    loaded = json.loads(web_api.load("bad.xml", NOT_SCHEMA_VALID))
+    assert loaded["ok"] is False and loaded["load"] == 0 and loaded["error"]
+    assert json.loads(web_api.channels()) == []
+    assert json.loads(web_api.sources()) == [{"load": 0, "name": "bad.xml", "stationxml": True}]
+    assert json.loads(web_api.load("RESP.IU.ANMO.00.BHZ", ANMO))["load"] == 1
+    res = json.loads(web_api.validate(0))
+    assert res["ok"] is False and res["schema"] is True and res["error"].startswith("line ")
+
+
+def test_validate_rejects_other_loads_and_bad_requests():
+    web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
+    assert json.loads(web_api.validate(0)) == {
+        "ok": False,
+        "schema": False,
+        "error": "Validation applies to StationXML",
+    }
+    assert json.loads(web_api.validate(5))["error"] == "No such load"
+    for args in [("x",), (None,), (0, "[1]"), (0, "{bad"), (0, '{"ignore_rules": ["x"]}')]:
+        res = json.loads(web_api.call("validate", *args))
+        assert res["ok"] is False and res["schema"] is False
+
+
+def test_sources_lists_stationxml_loads_and_clear_forgets_them():
+    web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
+    web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes())
+    assert json.loads(web_api.sources()) == [{"load": 1, "name": "F1_220.xml", "stationxml": True}]
+    web_api.clear()
+    assert json.loads(web_api.sources()) == []
+    web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes())
+    assert json.loads(web_api.validate(0))["ok"]
+
+
 # ------------------------------------------------------------------ server
 
 
@@ -175,6 +251,10 @@ def test_server_api_round_trip(live_server):
     assert status == 200 and json.loads(data) == {"ok": True, "added": 2, "load": 0}
     status, _, data = http_call(live_server, "POST", "/api/evaluate", json.dumps([request()]))
     assert json.loads(data)["ok"]
+    body = json.dumps(["F1_220.xml", (VALIDATION / "F1_220.xml").read_text("utf-8")])
+    assert json.loads(http_call(live_server, "POST", "/api/load", body)[2])["load"] == 1
+    data = json.loads(http_call(live_server, "POST", "/api/validate", json.dumps([1, '{"ignore_warnings": true}']))[2])
+    assert data["ok"] and data["passed"]
     # malformed bodies are answered, not crashed on
     assert json.loads(http_call(live_server, "POST", "/api/load", "{}")[2])["ok"] is False
 
@@ -208,11 +288,13 @@ def test_server_refuses_to_bind_to_public_interfaces(capsys):
     assert "loopback" in capsys.readouterr().err
 
 
-def test_package_zip_for_pyodide_is_pure_python_without_gui():
+def test_package_zip_for_pyodide_is_sources_and_schemas_without_gui():
     names = zipfile.ZipFile(io.BytesIO(server.package_zip())).namelist()
     assert "seismic_response/__init__.py" in names and "seismic_response/web_api.py" in names
+    assert "seismic_response/validation/cli.py" in names
+    assert "seismic_response/validation/resources/station.1.1.xsd" in names
     assert not any("/gui/" in n for n in names)
-    assert all(n.endswith(".py") for n in names)
+    assert all(n.endswith((".py", ".xsd")) for n in names)
 
 
 def test_static_build(tmp_path):

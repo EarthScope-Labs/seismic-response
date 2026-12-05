@@ -1,0 +1,21 @@
+112,Error,IM,,,,1965-01-01T00:00:00,2500-12-31T23:59:59,Sta: NV08 endDate 2999-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 01] invalid input units M/S
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 02] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 03] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 03] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 04] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 04] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 05] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 05] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 06] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 06] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 07] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 07] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 08] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 08] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 09] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 09] invalid output units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 10] invalid input units COUNTS
+402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 10] invalid output units COUNTS
+422,Error,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 03] Decimation:InputSampleRate 512000.0 != [stage 02] Decimation:InputSampleRate/Decimation:Factor 1.0
+

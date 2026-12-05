@@ -240,3 +240,20 @@ tr.off td:first-child { opacity: 1; }
 
 button.mini { padding: 0 .3rem; font-size: .75rem; width: 3.4em; text-align: center; } /* fixed width: label switches between All and None */
 th.usecol, td:first-child { width: 1%; padding-left: .3rem; padding-right: .3rem; text-align: center; }
+
+/* StationXML validation */
+.validation { margin-top: .75rem; }
+.val-sources { list-style: none; padding: 0; margin: .25rem 0 0; }
+.val-sources li { display: flex; align-items: center; gap: .5rem; font-size: .85rem; padding: .15rem 0; }
+.val-sources .val-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.val-results { margin-top: 1rem; }
+.val-head { display: flex; align-items: center; gap: .6rem; }
+.val-head h3 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }
+.val-head label.check { margin: 0; }
+.val-results .msg.passed { color: var(--ok); font-weight: 600; }
+#valTable td { vertical-align: top; }
+#valTable td.val-message { white-space: normal; overflow-wrap: anywhere; min-width: 12rem; width: 100%; }
+#valTable td.val-epoch { font-size: .75rem; color: var(--muted); }
+#valTable tr.error td.val-type { color: var(--err-text); font-weight: 600; }
+#valTable tr.warning td.val-type { color: var(--warn-text); }
+#valTable button.val-chan { padding: 0; border: 0; background: transparent; color: var(--accent); text-decoration: underline; font: inherit; }

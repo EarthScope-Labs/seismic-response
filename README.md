@@ -6,9 +6,11 @@ Evaluate seismological instrument responses specified as **StationXML**, **SEED 
 as selected frequencies to get complex-spectra or frequency-amplitude-phase results.  This package is a
 superset of the capability of the legacy [evalresp](https://github.com/EarthScope/evalresp) program.
 
-* **Python library**: pure Python, no dependencies, runs unchanged under [Pyodide](https://pyodide.org) (WebAssembly)
+* **Python library**: pure Python response evaluation that runs unchanged under [Pyodide](https://pyodide.org) (WebAssembly)
 * **evalresp-compatible command line**: `pyevalresp` (with a few [deliberate differences](#deliberate-differences-from-evalresp))
-* **interactive GUI**: a web app (plots amplitude and phase, per-stage curves, FDSN fetch, export) that runs
+* **StationXML validation**: the FDSN schema and the EarthScope metadata rules, as a library and as the
+  `stationxml-validator` command (a port of the Java [StationXML Validator](https://github.com/iris-edu/StationXML-Validator))
+* **interactive GUI**: a web app (plots amplitude and phase, per-stage curves, FDSN fetch, validation, export) that runs
   locally, as a desktop window, or entirely in the browser with no server ([try it](https://earthscope-labs.github.io/seismic-response/app/))
 
 Requires Python 3.11 or newer (Linux, macOS and Windows).
@@ -19,6 +21,9 @@ Requires Python 3.11 or newer (Linux, macOS and Windows).
 pip install seismic-response              # library + CLI + GUI
 pip install "seismic-response[desktop]"   # also a native window for the GUI (pywebview)
 ```
+
+The only dependency is [lxml](https://lxml.de), used by StationXML validation for the schema check. Response
+evaluation never imports it.
 
 ## Library
 
@@ -73,7 +78,97 @@ behavior. A response whose input units are not ground motion (pressure, counts, 
 therefore evaluates with no `-u`, where evalresp fails and asks for `-u def`.
 
 `seismic-response` is the umbrella command: `seismic-response info FILE [-s]` lists channels and stages,
-`seismic-response evalresp ...` is `pyevalresp`, and `seismic-response gui [FILE ...]` starts the GUI.
+`seismic-response evalresp ...` is `pyevalresp`, `seismic-response validate ...` is `stationxml-validator`, and
+`seismic-response gui [FILE ...]` starts the GUI.
+
+## StationXML validation
+
+`seismic_response.validation` checks [FDSN StationXML](https://www.fdsn.org/xml/station/) against the FDSN
+StationXML 1.1 schema and the EarthScope metadata completeness rules. It is a port of the Java
+[StationXML Validator](https://github.com/iris-edu/StationXML-Validator) 1.9.0: it applies the same rules and
+reports the same messages. Known differences, and the places where the rules behave differently from their
+descriptions, are listed in [validation-deviations.md](validation-deviations.md).
+
+```sh
+stationxml-validator <FILE> [OPTIONS]
+```
+
+`FILE` is a StationXML document or a directory, which is searched recursively for input files. Files are
+recognized by their content, not their name. A file given directly that is not StationXML is an error; in a
+directory, such files are skipped with a warning. Every document is first validated against the StationXML 1.1 schema, then checked against the rules.
+
+| Option | Description |
+| --- | --- |
+| `--input`, `-i <path>` | Input file or directory (the path may also be given on its own) |
+| `--output`, `-o <path>` | Write results to this file instead of stdout |
+| `--ignore-warnings` | Report errors only |
+| `--ignore-rules <ids>` | Comma separated rule IDs to skip, e.g. `--ignore-rules 222,223` |
+| `--continue-on-error` | Log input that cannot be read and continue with the next file |
+| `--offline` | Do not look up temporary network epochs; list their year as unknown |
+| `--rules`, `-r` | Print the rules |
+| `--units`, `-u` | Print the accepted unit names |
+| `--verbose` / `--debug` | Log more detail to stderr |
+| `--version`, `-v` | Print the version |
+| `--help`, `-h` | Print usage |
+
+`--rules`, `--units` and `--version` take no other arguments. Options are case sensitive.
+
+Rule violations are printed as CSV rows, without a header and without quoting:
+
+```
+RuleId,Type,Network,Station,Channel,Location,StartDate,EndDate,Message
+412,Error,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Product of stage gains 80000.0 must equal total gain 10.0
+```
+
+A document without violations prints `PASSED`, followed by the networks it contains. Temporary networks (codes
+starting with a digit or X, Y or Z) are listed with the start year of their registered FDSN epoch, looked up with
+the [FDSN networks web service](https://www.fdsn.org/ws/networks/1/), for example `5D:5D2009`. Set
+`FDSN_NETWORKS_URL` to use a different service URL. This lookup is the only network access validation makes, and
+only the command line makes it. If the service cannot be reached, the lookup is retried with backoff for about
+15 seconds and the file is reported as an error instead of `PASSED`. On a host without internet access, use
+`--offline`; temporary networks are then listed with an unknown year, for example `5D:5Dunknown`.
+
+The exit status is 0 when validation ran, whether or not rules failed, and 1 for invalid arguments, input that
+cannot be read or a failed network lookup (unless `--continue-on-error`).
+
+In Python:
+
+```python
+from seismic_response.validation import validate
+
+results = validate("station.xml", ignore_rules=[222])   # also sr.validate_stationxml(...)
+for rule_id, violations in sorted(results.items()):
+    for violation in violations:
+        channel = violation.channel.code if violation.channel else ""
+        print(rule_id, violation.severity.value, channel, violation.description)
+```
+
+`validate` accepts a path, bytes, a binary file object or a document returned by `read_document`, and returns a
+mapping of rule id to `Violation`s; an empty mapping means the document passed. Each violation has a `severity`
+(`Severity.ERROR` or `Severity.WARNING`), a `description`, and the `network`, `station` and `channel` it applies
+to. `validate` raises `SchemaValidationError` for documents that are not well-formed or do not conform to the
+schema, and `StationXMLError` for input that cannot be read; both are `SeismicResponseError`s.
+
+To add or remove rules, use a `Validator` and its `registry`:
+
+```python
+from seismic_response.validation import Validator, read_file
+from seismic_response.validation.conditions import CodeCondition
+from seismic_response.validation.model import Network
+
+validator = Validator(ignore_warnings=True)
+validator.registry.remove(222)
+validator.registry.add(901, CodeCondition("Network code must be IU", pattern="IU"), Network)
+results = validator.validate(read_file("station.xml"))
+```
+
+A condition implements `evaluate_network`, `evaluate_station`, `evaluate_channel` or `evaluate_response` for the
+levels it applies to, and returns a list of violations.
+
+Rules are grouped by the level they apply to: 1xx network, 2xx station, 3xx channel and 4xx response. Run
+`stationxml-validator --rules` for the full list. Channels whose code starts with `A`, or is `LOG` or `SOH`, are
+not checked by channel and response rules, and some rules skip state-of-health channels (restriction C1),
+channels of type HEALTH, FLAG or MAINTENANCE (C2), and polynomial responses (R1).
 
 ## User Interface - Seismological Response Explorer
 
@@ -101,6 +196,12 @@ requests.
 The page talks to the same Python through a small JSON API (`seismic_response.web_api`). With the local
 server that is plain HTTP on the loopback interface (requests with a foreign `Host` or `Origin` are
 refused). On a static host it loads Pyodide from a CDN and runs the package in the browser.
+
+Each loaded StationXML file or fetch can be validated from the page, including files whose responses cannot be
+evaluated. Violations are listed below the stage table and link to their channel epoch; they download as the CSV
+`stationxml-validator` prints. In the browser, lxml is loaded from Pyodide's package repository the first time a
+file is validated, and temporary networks are listed with an unknown year (the FDSN networks service is not
+queried).
 
 ### Deliberate differences from evalresp
 
@@ -175,6 +276,8 @@ inputs, `-ts`, `-use-estimated-delay` and stage ranges.
   and C. Kisslinger (Eds.), *International Handbook of Earthquake and Engineering Seismology*, Part B, ch. 85.5,
   pp. 1613–1614. Academic Press, London.
   [doi:10.1016/S0074-6142(03)80284-X](https://doi.org/10.1016/S0074-6142(03)80284-X)
+* **StationXML Validator**: Suleiman, Y. and Ronan, T., [iris-edu/StationXML-Validator](https://github.com/iris-edu/StationXML-Validator)
+  1.9.0, the Java program `seismic_response.validation` is ported from.
 * **Related FDSN standards** used by this package: [StationXML](https://docs.fdsn.org/projects/stationxml/en/latest/)
   and [Source Identifiers](https://docs.fdsn.org/projects/source-identifiers/en/latest/).
 
@@ -183,7 +286,7 @@ inputs, `-ts`, `-use-estimated-delay` and stage ranges.
 ```sh
 python -m venv .venv && . .venv/bin/activate
 pip install -e ".[dev]"
-pytest                      # ~600 tests, a few seconds
+pytest                      # ~1300 tests, about 15 seconds
 ruff check src tests tools
 ruff format src tests tools
 ```
@@ -191,5 +294,17 @@ ruff format src tests tools
 `tools/make_synthetic.py` and `tools/make_golden.py` regenerate the synthetic fixtures and the golden
 reference results (the latter needs a built C evalresp). `tests/pyodide/` holds the WebAssembly smoke
 test run in CI; see `.github/workflows/tests.yml`.
+
+The validation tests are in `tests/validation/`; `UPDATE_GOLDEN=1 pytest tests/validation/test_corpus.py` rewrites
+their golden CSVs. `tools/compare_stationxml_validator.py` runs the Java validator jar and this package on the same files and
+reports where their output differs; arguments after `--` go to both validators:
+
+```sh
+python tools/compare_stationxml_validator.py /path/to/stationxml --jobs 8 --out compare-out -- --ignore-warnings
+```
+
+By default the jar is `../stationxml-validator/target/stationxml-validator-1.9.0-jar-with-dependencies.jar`; set
+`--jar` or `STATIONXML_VALIDATOR_JAR` to use another. See `compare-out/report.md` for the summary, and add
+`--diffs` for a diff per differing file.
 
 The package is distributed under the Apache License, version 2.0 (see `LICENSE`).

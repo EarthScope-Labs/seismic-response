@@ -5,8 +5,9 @@ title: "seismic-response"
 version: "0.2.0"
 abstract: >-
   Evaluate seismological instrument responses (StationXML, SEED RESP, SAC poles-and-zeros)
-  with evalresp-compatible output. Pure Python library, evalresp-compatible command line,
-  and an interactive GUI that also runs entirely in the browser.
+  with evalresp-compatible output, and validate StationXML against the FDSN schema and
+  metadata rules. Python library, evalresp-compatible and stationxml-validator command
+  lines, and an interactive GUI that also runs entirely in the browser.
 authors:
   - name: "EarthScope Consortium"
   - family-names: Trabant
@@ -24,3 +25,14 @@ keywords:
   - SEED
   - RESP
   - FDSN
+  - validation
+references:
+  - type: software
+    title: "FDSN StationXML Validator"
+    authors:
+      - family-names: Suleiman
+        given-names: Yazan
+      - family-names: Ronan
+        given-names: Tim
+    repository-code: "https://github.com/iris-edu/stationxml-validator"
+    version: 1.9.0

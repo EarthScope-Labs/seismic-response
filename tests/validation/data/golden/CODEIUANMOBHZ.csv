@@ -1,0 +1,21 @@
+101,Error,IU2,,,,1988-01-01T00:00:00,2500-12-31T23:59:59,Expected a value like [A-Z0-9_\*\?]{1,2} but was IU2
+101,Error,IUI,,,,1988-01-01T00:00:00,2500-12-31T23:59:59,Expected a value like [A-Z0-9_\*\?]{1,2} but was IUI
+111,Error,IU2,,,,1988-01-01T00:00:00,2500-12-31T23:59:59,Sta: ANMO 2008-06-30T20:00:00 2599-12-31T23:59:59 epoch overlaps with ANMO 2008-06-30T20:00:00 2599-12-31T23:59:59
+112,Error,IUI,,,,1988-01-01T00:00:00,2500-12-31T23:59:59,Sta: ANMO endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+112,Error,IU2,,,,1988-01-01T00:00:00,2500-12-31T23:59:59,Sta: ANMO endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+112,Error,IU2,,,,1988-01-01T00:00:00,2500-12-31T23:59:59,Sta: ANMO endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+201,Error,IUI,ANMOOO,,,2005-06-30T20:00:00,2007-12-31T23:59:59,Expected a value like [A-Z0-9_\*\?]{1,5} but was ANMOOO
+201,Error,IU2,ANMOOO,,,2005-06-30T20:00:00,2007-12-31T23:59:59,Expected a value like [A-Z0-9_\*\?]{1,5} but was ANMOOO
+301,Error,IU2,ANMO,BHZZZZ,1001,2014-08-12T00:00:00,2599-12-31T23:59:59,Expected a value like [A-Z0-9_\*\?]{3} but was BHZZZZ
+302,Error,IU2,ANMO,BHZZZZ,1001,2014-08-12T00:00:00,2599-12-31T23:59:59,Expected a value like ([A-Z0-9\*\ ]{0,2})? but was 1001
+334,Warning,IU2,ANMO,BHZ,10,2012-03-13T08:10:00,2014-08-12T00:00:00,Invalid channel orientation: azimuth: 243.0 dip: 0.0 for BHZ
+421,Warning,IU2,ANMO,BHZ,00,2008-06-30T20:00:00,2011-02-18T19:11:00,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZ,00,2011-02-18T19:11:00,2012-03-12T20:28:00,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZ,00,2012-03-12T20:28:00,2014-12-17T18:40:00,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZ,00,2014-12-17T18:40:00,2599-12-31T23:59:59,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZ,10,2008-06-30T20:00:00,2011-02-19T06:53:00,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZ,10,2011-02-19T06:53:00,2011-10-14T20:00:00,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZ,10,2011-10-14T20:00:00,2012-03-13T08:10:00,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZ,10,2012-03-13T08:10:00,2014-08-12T00:00:00,Decimation cannot be null
+421,Warning,IU2,ANMO,BHZZZZ,1001,2014-08-12T00:00:00,2599-12-31T23:59:59,Decimation cannot be null
+

@@ -1,0 +1,22 @@
+212,Error,XX,TPASS,,,2018-08-06T00:00:00,2500-12-31T23:59:59,Chan: BDF Loc: 00 endDate cannot be null if station endDate is defined as: 2500-12-31T23:59:59
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 01] invalid input units PA
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 03] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 04] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 04] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 05] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 05] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 06] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 06] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 07] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 07] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 08] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 08] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 09] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 09] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 10] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 10] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 11] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 11] invalid output units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 12] invalid input units COUNTS
+402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,,[stage 12] invalid output units COUNTS
+

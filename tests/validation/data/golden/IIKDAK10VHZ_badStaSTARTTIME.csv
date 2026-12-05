@@ -1,0 +1,8 @@
+210,Error,II,KDAK,,,1997-06-09T00:00:00,1900-12-31T23:59:59,EndDate 1900-12-31T23:59:59 must be greater than Start Time 1997-06-09T00:00:00
+212,Error,II,KDAK,,,1997-06-09T00:00:00,1900-12-31T23:59:59,Chan: VHZ Loc: 10 endDate 2011-07-01T23:59:59 cannot occur after Station endDate 1900-12-31T23:59:59
+212,Error,II,KDAK,,,1997-06-09T00:00:00,1900-12-31T23:59:59,Chan: VHZ Loc: 10 endDate 2014-10-08T01:49:59 cannot occur after Station endDate 1900-12-31T23:59:59
+212,Error,II,KDAK,,,1997-06-09T00:00:00,1900-12-31T23:59:59,Chan: VHZ Loc: 10 endDate 2599-12-31T23:59:59 cannot occur after Station endDate 1900-12-31T23:59:59
+421,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Decimation cannot be null
+421,Warning,II,KDAK,VHZ,10,2011-07-02T00:00:00,2014-10-08T01:49:59,Decimation cannot be null
+421,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,Decimation cannot be null
+

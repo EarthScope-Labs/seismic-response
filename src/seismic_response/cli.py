@@ -8,6 +8,7 @@
 
     seismic-response evalresp ...   # same as pyevalresp
     seismic-response info FILE      # list channels and stages in a response file
+    seismic-response validate ...   # same as stationxml-validator
     seismic-response gui            # open the interactive plotting GUI
 """
 
@@ -521,6 +522,10 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     # evalresp's single-dash options are not interpreted by argparse.
     if argv and argv[0] == "evalresp":
         return evalresp_main(argv[1:])
+    if argv and argv[0] == "validate":
+        from .validation.cli import main as validate_main
+
+        return validate_main(argv[1:])
 
     parser = argparse.ArgumentParser(
         prog="seismic-response",
@@ -537,6 +542,8 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_info.add_argument("file")
     p_info.add_argument("-s", "--stages", action="store_true", help="also list each stage")
     p_info.set_defaults(func=_cmd_info)
+
+    sub.add_parser("validate", help="validate StationXML (see stationxml-validator -h)")
 
     p_gui = sub.add_parser("gui", help="launch the interactive response plotting GUI")
     p_gui.add_argument("files", nargs="*", help="response files to load at startup")

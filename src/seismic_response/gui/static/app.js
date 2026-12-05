@@ -15,6 +15,8 @@ const $ = (id) => document.getElementById(id);
 const backend = {
   kind: null,
   api: null,
+  pyodide: null,
+  packages: new Map(), // Pyodide package name -> loading promise
 
   async init() {
     try {
@@ -25,10 +27,22 @@ const backend = {
     setBadge('loading Python (WebAssembly)…');
     await loadScript(PYODIDE_URL);
     const pyodide = await loadPyodide();
+    this.pyodide = pyodide;
     const buf = await (await fetch('seismic_response.zip')).arrayBuffer();
     pyodide.unpackArchive(buf, 'zip', { extractDir: '/pkg' });
     pyodide.runPython("import sys\nif '/pkg' not in sys.path: sys.path.insert(0, '/pkg')");
     this.api = pyodide.pyimport('seismic_response.web_api');
+  },
+
+  /** Load a package that ships with Pyodide (once); the local server has its own. */
+  async need(name) {
+    if (this.kind !== 'pyodide') return;
+    if (!this.packages.has(name)) {
+      const loading = this.pyodide.loadPackage(name);
+      this.packages.set(name, loading);
+      loading.catch(() => this.packages.delete(name));
+    }
+    await this.packages.get(name);
   },
 
   async call(fn, ...args) {
@@ -148,13 +162,17 @@ async function loadSources(sources) {
   for (const s of sources) {
     try {
       const res = await backend.call('load', s.name, await s.text());
-      if (res.ok) added += res.added; else problems.push(s.name + ': ' + res.error);
+      if (res.ok) added += res.added; else problems.push(s.name + ': ' + res.error + keptNote(res));
     } catch (e) { problems.push(s.name + ': ' + e.message); }
   }
   if (problems.length) setMsg(msg, problems.join('\n'), 'error');
   else setMsg(msg, `Loaded ${added} channel epoch${added === 1 ? '' : 's'}.`, 'ok');
   if (added) await refreshChannels();
+  await refreshSources();
 }
+
+/** A failed StationXML load is still listed for validation. */
+function keptNote(res) { return res.load !== undefined ? ' (listed for validation)' : ''; }
 
 function loadFiles(files) {
   return loadSources(files.map((f) => ({ name: f.name, text: () => decodeText(f) })));
@@ -200,6 +218,9 @@ async function clearResponses() {
   S.expanded.clear();
   S.excluded.clear();
   $('alerts').innerHTML = '';
+  V.result = null;
+  renderValidation();
+  await refreshSources();
   setMsg($('loadMsg'), 'Cleared all loaded responses.', 'ok');
   renderSidList();
   drawEmpty();
@@ -225,13 +246,141 @@ async function fetchFdsn() {
     if (!r.ok) throw new Error('Service returned HTTP ' + r.status);
     const text = await r.text();
     const res = await backend.call('load', url, text);
-    if (!res.ok) throw new Error(res.error);
+    if (!res.ok) { await refreshSources(); throw new Error(res.error + keptNote(res)); }
+    await refreshSources();
     setMsg(msg, `Fetched ${res.added} channel epoch${res.added === 1 ? '' : 's'}.`, 'ok');
     await refreshChannels();
   } catch (e) {
     const cors = e instanceof TypeError ? ' (the request was blocked; the service may not allow cross-origin access)' : '';
     setMsg(msg, 'Fetch failed: ' + e.message + cors, 'error');
   }
+}
+
+/* ------------------------------------------------------------------ StationXML validation */
+
+const V = {
+  result: null, // last validation reply, plus the name of the file it covers
+  seq: 0,       // validation sequence number (to drop stale replies)
+};
+
+/** List the loaded StationXML sources, each with a Validate button. */
+async function refreshSources() {
+  let list = [];
+  try { list = await backend.call('sources'); } catch (e) { /* backend gone: show nothing */ }
+  const ul = $('valSources');
+  ul.innerHTML = '';
+  for (const src of list) {
+    const li = document.createElement('li');
+    const name = document.createElement('span');
+    name.className = 'val-name'; name.textContent = shortName(src.name); name.dataset.tip = src.name;
+    const btn = document.createElement('button');
+    btn.type = 'button'; btn.textContent = 'Validate'; btn.dataset.load = String(src.load);
+    btn.setAttribute('aria-label', `Validate ${shortName(src.name)}`);
+    btn.onclick = () => runValidation(src.load, src.name);
+    li.append(name, btn);
+    ul.appendChild(li);
+  }
+  $('validation').hidden = !list.length;
+}
+
+/** Last path segment of a file name or URL (without the query of an FDSN request). */
+function shortName(name) {
+  try {
+    const u = new URL(name);
+    if (u.search) return `${u.host}${u.pathname} ${u.search}`;
+    return u.pathname.split('/').filter(Boolean).pop() || u.host;
+  } catch (e) { return name.split(/[\\/]/).pop(); }
+}
+
+async function runValidation(load, name) {
+  const mine = ++V.seq;
+  V.result = { pending: true, name };
+  renderValidation();
+  let res;
+  try {
+    await backend.need('lxml');
+    res = await backend.call('validate', load, '{}');
+  } catch (e) { res = { ok: false, error: e.message }; }
+  if (mine !== V.seq) return;
+  V.result = { ...res, name };
+  renderValidation();
+  $('valResults').scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+
+/** The loaded epoch a violation refers to: same load, codes and start time. */
+function violationChannel(v) {
+  if (!v.channel || !V.result) return null;
+  const start = (v.start || '').slice(0, 19);
+  const location = (v.location || '').trim(); // loaded channels carry trimmed location codes
+  return S.channels.find((c) => c.load === V.result.load && c.network === v.network && c.station === v.station
+    && c.location === location && c.channel === v.channel && (c.start || '').slice(0, 19) === start) || null;
+}
+
+function shownViolations() {
+  const all = (V.result && V.result.violations) || [];
+  return $('valWarnings').checked ? all : all.filter((v) => v.severity === 'Error');
+}
+
+function renderValidation() {
+  const box = $('valResults');
+  const r = V.result;
+  box.hidden = !r;
+  if (!r) return;
+  const table = $('valTable');
+  const tbody = table.querySelector('tbody');
+  const summary = $('valSummary');
+  tbody.innerHTML = '';
+  table.hidden = true;
+  $('valCsv').disabled = true;
+  $('valTitle').textContent = `Validation · ${shortName(r.name)}`;
+  if (r.pending) { setMsg(summary, 'Validating…'); return; }
+  if (!r.ok) {
+    setMsg(summary, (r.schema ? 'Does not comply with the FDSN StationXML schema: ' : 'Could not validate: ') + r.error, 'error');
+    return;
+  }
+  const nets = r.networks.length ? ` Networks: ${r.networks.join(', ')}.` : '';
+  if (r.passed) { setMsg(summary, 'PASSED: no rule violations.' + nets, 'passed'); return; }
+  const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  setMsg(summary, `${plural(r.errors, 'error')}, ${plural(r.warnings, 'warning')}.`, r.errors ? 'error' : '');
+  $('valCsv').disabled = false;
+  const rows = shownViolations();
+  for (const v of rows) {
+    const tr = document.createElement('tr');
+    tr.className = v.severity.toLowerCase();
+    const cells = [String(v.rule), v.severity, v.network, v.station, v.location, null, null, v.message];
+    cells.forEach((text, i) => {
+      const td = document.createElement('td');
+      if (i === 1) td.className = 'val-type';
+      if (i === 7) td.className = 'val-message';
+      if (i === 6) {
+        td.className = 'val-epoch';
+        td.append(fmtDate(v.start), document.createElement('br'), '→ ' + fmtDate(v.end));
+      } else if (i === 5) {
+        const chan = violationChannel(v);
+        if (chan) {
+          const b = document.createElement('button');
+          b.type = 'button'; b.className = 'val-chan'; b.textContent = v.channel; b.dataset.id = String(chan.id);
+          b.dataset.tip = 'Make this epoch current';
+          td.appendChild(b);
+        } else td.textContent = v.channel || '';
+      } else td.textContent = text || '';
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  }
+  table.hidden = !rows.length;
+}
+
+/** The violations as stationxml-validator prints them: unquoted CSV without a header. */
+function validationCsv() {
+  const fields = (v) => [v.rule, v.severity, v.network, v.station, v.channel, v.location, v.start, v.end, v.message];
+  return shownViolations().map((v) => fields(v).map((f) => (f === null || f === undefined ? '' : String(f))).join(',')).join('\n') + '\n';
+}
+
+function downloadValidationCsv() {
+  if (!V.result || !V.result.ok) return;
+  const base = shortName(V.result.name).replace(/[^\w.-]+/g, '_').replace(/\.xml$/i, '') || 'stationxml';
+  download(`${base}.validation.csv`, new Blob([validationCsv()], { type: 'text/csv' }));
 }
 
 /* ------------------------------------------------------------------ channel & epoch selection */
@@ -489,7 +638,7 @@ function buildRequest() {
   };
 }
 
-function validate(req) {
+function checkRequest(req) {
   const f = req.frequencies;
   if (!(f.min >= 0) || !(f.max >= 0)) return 'Frequencies must be zero or positive.';
   if (f.spacing === 'log' && (f.min === 0 || f.max === 0)) return 'Logarithmic spacing needs frequencies above zero.';
@@ -507,7 +656,7 @@ const recompute = debounce(async () => {
     return;
   }
   const req = buildRequest();
-  const bad = validate(req);
+  const bad = checkRequest(req);
   if (bad) { showAlert('error', bad); return; }
   const plotted = plottedEpochs();
   const single = plotted.length === 1;
@@ -1104,6 +1253,19 @@ function wire() {
   $('urlInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') loadUrlField(); });
   $('fetchBtn').onclick = fetchFdsn;
   $('clearBtn').onclick = clearResponses;
+  $('valWarnings').addEventListener('change', renderValidation);
+  $('valCsv').onclick = downloadValidationCsv;
+  $('valClose').onclick = () => { V.seq++; V.result = null; renderValidation(); };
+  $('valTable').addEventListener('click', (e) => {
+    const b = e.target.closest('button.val-chan');
+    if (!b) return;
+    const id = Number(b.dataset.id);
+    const chan = chanOf(id);
+    if (!chan) return;
+    if (!visibleGroups().some((g) => g.key === groupKey(chan))) $('sidFilter').value = '';
+    if (id !== S.cur) setCurrent(id);
+    selectionChanged();
+  });
 
   $('sidFilter').oninput = debounce(() => renderSidList(), 150);
   $('sidList').addEventListener('change', (e) => {
@@ -1165,6 +1327,7 @@ async function main() {
     setBadge(backend.kind === 'http' ? 'local Python' : 'Python in browser (Pyodide)', true);
     try { $('version').textContent = 'v' + (await backend.call('version')).version; } catch (e) { /* optional */ }
     await refreshChannels();
+    await refreshSources();
     const urls = new URLSearchParams(location.search).getAll('url').map((u) => u.trim()).filter(Boolean);
     if (urls.length) { $('urlInput').value = urls[0]; await loadUrls(urls); }
   } catch (e) {
@@ -1173,5 +1336,5 @@ async function main() {
   }
 }
 
-window.__seismic = { S, backend, loadFiles, loadUrls, refreshChannels, standaloneSvg }; // handy for debugging and tests
+window.__seismic = { S, V, backend, loadFiles, loadUrls, refreshChannels, refreshSources, runValidation, standaloneSvg }; // handy for debugging and tests
 main();

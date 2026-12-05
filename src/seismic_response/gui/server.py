@@ -42,10 +42,10 @@ _MAX_BODY = 64 * 1024 * 1024  # largest accepted upload (StationXML files can be
 
 
 def package_zip() -> bytes:
-    """The pure-Python package (without the GUI) as a zip, for loading into Pyodide."""
+    """The package (without the GUI) as a zip of its Python sources and XSD schemas, for loading into Pyodide."""
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for path in sorted(PACKAGE_DIR.rglob("*.py")):
+        for path in sorted([*PACKAGE_DIR.rglob("*.py"), *PACKAGE_DIR.rglob("*.xsd")]):
             rel = path.relative_to(PACKAGE_DIR)
             if rel.parts[0] == "gui":
                 continue

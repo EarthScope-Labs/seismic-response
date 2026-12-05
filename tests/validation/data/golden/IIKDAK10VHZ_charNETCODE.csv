@@ -1,0 +1,6 @@
+101,Error,#$,,,,1986-01-01T00:00:00,2500-12-31T23:59:59,Expected a value like [A-Z0-9_\*\?]{1,2} but was #$
+112,Error,#$,,,,1986-01-01T00:00:00,2500-12-31T23:59:59,Sta: KDAK endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+421,Warning,#$,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Decimation cannot be null
+421,Warning,#$,KDAK,VHZ,10,2011-07-02T00:00:00,2014-10-08T01:49:59,Decimation cannot be null
+421,Warning,#$,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,Decimation cannot be null
+

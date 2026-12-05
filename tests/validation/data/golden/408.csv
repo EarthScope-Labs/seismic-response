@@ -1,0 +1,8 @@
+402,Warning,IU,ANMO,BHZ,,1989-08-29T00:00:00,1991-01-23T22:25:00,[stage 01] invalid input units M/S
+402,Warning,IU,ANMO,BHZ,,1989-08-29T00:00:00,1991-01-23T22:25:00,[stage 02] invalid output units COUNTS
+402,Warning,IU,ANMO,BHZ,,1989-08-29T00:00:00,1991-01-23T22:25:00,[stage 03] invalid input units COUNTS
+402,Warning,IU,ANMO,BHZ,,1989-08-29T00:00:00,1991-01-23T22:25:00,[stage 03] invalid output units COUNTS
+402,Warning,IU,ANMO,BHZ,,1989-08-29T00:00:00,1991-01-23T22:25:00,[stage 04] invalid input units COUNTS
+402,Warning,IU,ANMO,BHZ,,1989-08-29T00:00:00,1991-01-23T22:25:00,[stage 04] invalid output units COUNTS
+421,Error,IU,ANMO,BHZ,,1989-08-29T00:00:00,1991-01-23T22:25:00,Chan:Samplerate 21.0 != [stage 04] Decimation:Frequency/Decimation:Factor 20.0
+

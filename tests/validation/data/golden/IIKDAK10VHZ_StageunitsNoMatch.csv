@@ -1,0 +1,18 @@
+112,Error,II,,,,1986-01-01T00:00:00,2500-12-31T23:59:59,Sta: KDAK endDate 2599-12-31T23:59:59 cannot occur after network endDate 2500-12-31T23:59:59
+321,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Instrument code H should have stage last output units similar to count? but output units are J
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 01] invalid input units M/S
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 04] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 05] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 06] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 07] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 08] invalid input units COUNTS
+402,Warning,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,[stage 09] invalid input units COUNTS
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [02] input unit V must equal stage [01] output unit J
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [03] input unit V must equal stage [02] output unit J
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [04] input unit COUNTS must equal stage [03] output unit J
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [05] input unit COUNTS must equal stage [04] output unit J
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [06] input unit COUNTS must equal stage [05] output unit J
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [07] input unit COUNTS must equal stage [06] output unit J
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [08] input unit COUNTS must equal stage [07] output unit J
+403,Error,II,KDAK,VHZ,10,2003-03-21T19:30:27,2011-07-01T23:59:59,Stage [09] input unit COUNTS must equal stage [08] output unit J
+

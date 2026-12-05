@@ -17,7 +17,7 @@ The package is pure Python (no dependencies) so it also runs under Pyodide.
 __version__ = "0.2.0"
 
 from pathlib import Path
-from typing import List, Union
+from typing import Any, Iterable, List, Union
 
 from .errors import (
     AmbiguousChannelError,
@@ -63,6 +63,7 @@ __all__ = [
     "select_channel",
     "select_channels",
     "phase_degrees",
+    "validate_stationxml",
     "parse_resp",
     "parse_stationxml",
     "parse_sacpz",
@@ -121,3 +122,16 @@ def read_response(path: Union[str, Path], fmt: str = "auto") -> List[Channel]:
     """Read all channel epochs from a StationXML, SAC PZ or RESP file."""
     p = Path(path)
     return parse_response(p.read_bytes(), origin=p.name, fmt=fmt)
+
+
+def validate_stationxml(
+    source: Any, *, ignore_warnings: bool = False, ignore_rules: Iterable[int] = ()
+) -> "dict[int, list]":
+    """Validate StationXML against the FDSN schema and metadata rules; see :func:`seismic_response.validation.validate`.
+
+    Returns a mapping of rule id to the violations that rule found; an empty mapping
+    means the document passed.
+    """
+    from .validation import validate
+
+    return validate(source, ignore_warnings=ignore_warnings, ignore_rules=ignore_rules)

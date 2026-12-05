@@ -2,7 +2,11 @@
 
 ## Unreleased (2026-12-05)
 
-- Change the license from LGPL-3.0 to Apache-2.0
+- Add StationXML validation (FDSN schema and EarthScope metadata rules) as
+  seismic_response.validation and seismic_response.validate_stationxml:
+  - Add the stationxml-validator command and seismic-response validate subcommand
+  - Compatibility with the Java StationXML Validator.
+- Require lxml, used only by validation
 
 ## v0.2.0 (2026-11-18)
 

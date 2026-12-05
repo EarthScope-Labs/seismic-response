@@ -55,6 +55,8 @@ jobs:
           mkdir /tmp/run && cd /tmp/run
           /tmp/clean/bin/pyevalresp ANMO BHZ 2000 100 0.01 10 3 -f "$GITHUB_WORKSPACE/tests/data/real/RESP.IU.ANMO.00.BHZ" -r fap
           test "$(head -1 FAP.IU.ANMO.00.BHZ)" = "1.000000E-02 6.504193E+08 5.353581E+01"
+          /tmp/clean/bin/stationxml-validator --version
+          /tmp/clean/bin/stationxml-validator "$GITHUB_WORKSPACE/tests/validation/data/pass.xml" --ignore-warnings | grep PASSED
 
   pyodide:
     name: Pyodide (WebAssembly)

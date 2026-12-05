@@ -1,0 +1,23 @@
+320,Error,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Azimuth must be included for channels with H instrument values
+321,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Instrument code H should have stage 1 input units similar to ?m/s but input units are PA
+321,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Instrument code H should have stage last output units similar to count? but output units are m/s
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 01] invalid input units PA
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 03] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 04] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 04] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 05] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 05] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 06] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 06] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 07] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 07] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 08] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 08] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 09] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 09] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 10] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 10] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 11] invalid input units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 11] invalid output units COUNTS
+402,Warning,XX,TPASS,BHE,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 12] invalid input units COUNTS
+
