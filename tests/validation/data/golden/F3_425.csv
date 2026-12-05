@@ -20,4 +20,5 @@
 402,Warning,QI,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 12] invalid output units COUNTS
 403,Error,QI,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Stage [09] input unit COUNTS must equal stage [08] output unit M/S
 403,Error,QI,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Stage [11] input unit COUNTS must equal stage [10] output unit VoltS
+430,Warning,QI,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Response not checked: FDSN:QI_TPASS_00_B_D_F: unsupported coefficient transfer function type 'ANALOG (RADIANS/SECOND)'; analog filters should be given as poles and zeros
 

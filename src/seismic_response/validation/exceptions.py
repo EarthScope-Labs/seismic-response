@@ -8,7 +8,7 @@ class StationXMLError(SeismicResponseError):
 
 
 class UnrecognizedFileError(StationXMLError):
-    """A file is not StationXML."""
+    """A file is not StationXML, RESP or SAC PZ."""
 
 
 class TemporaryNetworkLookupError(OSError):

@@ -71,4 +71,34 @@
 402,Warning,S ,AUGRF,BHE,,2019-02-18T00:00:00,,[stage 09] invalid output units COUNTS
 402,Warning,S ,AUGRF,BHN,,2019-02-18T00:00:00,,[stage 09] invalid output units COUNTS
 402,Warning,S ,AUGRF,BHZ,,2019-02-18T00:00:00,,[stage 09] invalid output units COUNTS
+432,Warning,S ,AUGRF,BHE,,2019-02-18T00:00:00,,[stage 04] FIR coefficients sum to 0.439454, not 1
+432,Warning,S ,AUGRF,BHN,,2019-02-18T00:00:00,,[stage 04] FIR coefficients sum to 0.439454, not 1
+432,Warning,S ,AUGRF,BHZ,,2019-02-18T00:00:00,,[stage 04] FIR coefficients sum to 0.439454, not 1
+432,Warning,S ,AUGRF,HHE,,2019-02-18T00:00:00,,[stage 04] FIR coefficients sum to 0.439454, not 1
+432,Warning,S ,AUGRF,HHN,,2019-02-18T00:00:00,,[stage 04] FIR coefficients sum to 0.439454, not 1
+432,Warning,S ,AUGRF,HHZ,,2019-02-18T00:00:00,,[stage 04] FIR coefficients sum to 0.439454, not 1
+432,Warning,S ,AUGRF,BHE,,2019-02-18T00:00:00,,[stage 05] FIR coefficients sum to -0.000186164, a high-pass filter?
+432,Warning,S ,AUGRF,BHN,,2019-02-18T00:00:00,,[stage 05] FIR coefficients sum to -0.000186164, a high-pass filter?
+432,Warning,S ,AUGRF,BHZ,,2019-02-18T00:00:00,,[stage 05] FIR coefficients sum to -0.000186164, a high-pass filter?
+432,Warning,S ,AUGRF,HHE,,2019-02-18T00:00:00,,[stage 05] FIR coefficients sum to -0.000186164, a high-pass filter?
+432,Warning,S ,AUGRF,HHN,,2019-02-18T00:00:00,,[stage 05] FIR coefficients sum to -0.000186164, a high-pass filter?
+432,Warning,S ,AUGRF,HHZ,,2019-02-18T00:00:00,,[stage 05] FIR coefficients sum to -0.000186164, a high-pass filter?
+432,Warning,S ,AUGRF,BHE,,2019-02-18T00:00:00,,[stage 06] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,BHN,,2019-02-18T00:00:00,,[stage 06] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,BHZ,,2019-02-18T00:00:00,,[stage 06] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,HHE,,2019-02-18T00:00:00,,[stage 06] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,HHN,,2019-02-18T00:00:00,,[stage 06] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,HHZ,,2019-02-18T00:00:00,,[stage 06] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,BHE,,2019-02-18T00:00:00,,[stage 07] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,BHN,,2019-02-18T00:00:00,,[stage 07] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,BHZ,,2019-02-18T00:00:00,,[stage 07] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,HHE,,2019-02-18T00:00:00,,[stage 07] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,HHN,,2019-02-18T00:00:00,,[stage 07] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,HHZ,,2019-02-18T00:00:00,,[stage 07] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,BHE,,2019-02-18T00:00:00,,[stage 08] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,BHN,,2019-02-18T00:00:00,,[stage 08] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,BHZ,,2019-02-18T00:00:00,,[stage 08] FIR coefficients sum to -0.000348164, a high-pass filter?
+432,Warning,S ,AUGRF,BHE,,2019-02-18T00:00:00,,[stage 09] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,BHN,,2019-02-18T00:00:00,,[stage 09] FIR coefficients sum to 1.66511e-05, a high-pass filter?
+432,Warning,S ,AUGRF,BHZ,,2019-02-18T00:00:00,,[stage 09] FIR coefficients sum to 1.66511e-05, a high-pass filter?
 

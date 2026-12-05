@@ -4,7 +4,8 @@ Every function takes and returns plain strings/JSON so that the identical code c
 be driven either from JavaScript through Pyodide (the browser runs this Python
 via WebAssembly) or over HTTP by the local GUI server.  The module keeps loaded
 responses in a process-wide session store.  Only :func:`validate` needs lxml, which it
-imports on first use; under Pyodide the page loads the lxml package before calling it.
+imports on first use, also for RESP and SAC PZ; under Pyodide the page loads the lxml
+package before calling it.
 """
 
 from __future__ import annotations
@@ -41,7 +42,7 @@ _MAX_POINTS = 20000  # most frequencies one request may evaluate (the page enfor
 _store: List[Channel] = []
 _loads: List[int] = []  # load number of each _store entry
 _next_load = 0
-_sources: Dict[int, Tuple[str, Union[str, bytes]]] = {}  # load number -> (name, content) of StationXML loads
+_sources: Dict[int, Tuple[str, Union[str, bytes], bool]] = {}  # load number -> (name, content, is StationXML)
 
 
 def _num(x: float) -> Optional[float]:
@@ -100,9 +101,9 @@ def load(name: str, content: str) -> str:
     """Parse StationXML/RESP text and add its channels to the session.
 
     Returns ``{"ok": true, "added": n, "load": k}`` or ``{"ok": false, "error": "..."}``,
-    where ``k`` numbers this call (0, 1, ...) and tags its channels.  StationXML whose
-    responses cannot be read is still kept for :func:`validate`: the error result then
-    also carries its ``load`` number.
+    where ``k`` numbers this call (0, 1, ...) and tags its channels.  Every load is kept
+    for :func:`validate`, as is StationXML whose responses cannot be read: the error
+    result then also carries its ``load`` number.
     """
     global _next_load
     stationxml = looks_like_stationxml(content)
@@ -112,15 +113,14 @@ def load(name: str, content: str) -> str:
         error = str(exc) if isinstance(exc, SeismicResponseError) else f"Could not read {name!r}: {exc}"
         if not stationxml:
             return json.dumps({"ok": False, "error": error})
-        _sources[_next_load] = (name, content)
+        _sources[_next_load] = (name, content, True)
         _next_load += 1
         return json.dumps({"ok": False, "error": error, "load": _next_load - 1})
     load_id = _next_load
     _next_load += 1
     _store.extend(found)
     _loads.extend([load_id] * len(found))
-    if stationxml:
-        _sources[load_id] = (name, content)
+    _sources[load_id] = (name, content, stationxml)
     return json.dumps({"ok": True, "added": len(found), "load": load_id})
 
 
@@ -130,8 +130,8 @@ def channels() -> str:
 
 
 def sources() -> str:
-    """Loads that can be validated: ``[{"load": k, "name": "...", "stationxml": true}, ...]``."""
-    return json.dumps([{"load": k, "name": name, "stationxml": True} for k, (name, _) in sorted(_sources.items())])
+    """Loads that can be validated: ``[{"load": k, "name": "...", "stationxml": bool}, ...]``."""
+    return json.dumps([{"load": k, "name": name, "stationxml": xml} for k, (name, _, xml) in sorted(_sources.items())])
 
 
 def select(source_id: str = "*", time: Optional[str] = None, load: Optional[int] = None) -> str:
@@ -303,7 +303,7 @@ def _violation_json(violation) -> Dict[str, Any]:
 
 
 def validate(load: int, options: str = "{}") -> str:
-    """Validate a loaded StationXML document against the FDSN schema and the metadata rules.
+    """Validate a load: StationXML against the FDSN schema and the rules, RESP or SAC PZ against the response rules.
 
     ``options`` is a JSON object with optional ``ignore_warnings`` (bool) and
     ``ignore_rules`` (list of rule ids).  Returns ``{"ok": true, "load", "name",
@@ -323,15 +323,24 @@ def validate(load: int, options: str = "{}") -> str:
     except (ValueError, TypeError) as exc:
         return json.dumps({"ok": False, "schema": False, "error": f"Invalid request: {exc}"})
     if load_id not in _sources:
-        error = "Validation applies to StationXML" if 0 <= load_id < _next_load else "No such load"
-        return json.dumps({"ok": False, "schema": False, "error": error})
-    name, content = _sources[load_id]
+        return json.dumps({"ok": False, "schema": False, "error": "No such load"})
+    name, content, stationxml = _sources[load_id]
 
-    from .validation import SchemaValidationError, StationXMLError, Validator, network_labels, read_document
+    from .validation import (
+        SchemaValidationError,
+        StationXMLError,
+        Validator,
+        network_labels,
+        read_document,
+        read_response_document,
+    )
     from .validation.engine import sorted_violations
 
     try:
-        document = read_document(_xml_bytes(content))
+        if stationxml:
+            document = read_document(_xml_bytes(content))
+        else:
+            document = read_response_document(content, origin=name)
     except SchemaValidationError as exc:
         return json.dumps({"ok": False, "schema": True, "error": str(exc)})
     except StationXMLError as exc:

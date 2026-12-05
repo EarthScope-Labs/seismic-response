@@ -317,7 +317,7 @@ class DecimationSampleRateCondition(Condition):
 
 
 class DecimationCondition(Condition):
-    """Rule 422: each decimation input rate follows from the previous decimation."""
+    """Rule 422: decimation rates and factors are positive, and each input rate follows from the previous decimation."""
 
     def evaluate_response(self, channel: Channel, response: Response) -> list[Violation]:
         violations = []
@@ -331,6 +331,15 @@ class DecimationCondition(Condition):
             input_rate = decimation.input_sample_rate
             if input_rate is None:
                 violations.append(Violation.error(f"[stage {label}] must include Decimation:Samplerate"))
+                continue
+            if not input_rate > 0 or (decimation.factor is not None and decimation.factor < 1):
+                violations.append(
+                    Violation.error(
+                        f"[stage {label}] Decimation:InputSampleRate {input_rate} and Decimation:Factor "
+                        f"{decimation.factor} must be positive"
+                    )
+                )
+                previous_rate = None
                 continue
             if previous_rate is not None and abs(input_rate - previous_rate) > 0.001:
                 violations.append(

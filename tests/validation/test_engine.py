@@ -15,6 +15,7 @@ from seismic_response.validation import (
 from seismic_response.validation.conditions import CodeCondition, StartTimeCondition
 from seismic_response.validation.engine import is_empty, is_special
 from seismic_response.validation.model import Channel, Network, Response, Sensitivity, Station
+from seismic_response.validation.registry import ADDED_RULES
 
 from .helpers import data, load
 
@@ -148,7 +149,8 @@ def test_registered_rule_ids():
     assert len(registry) == len(ids)
     assert set(ids) == {101, 110, 111, 112, 201, 210, 211, 212, 222, 223, 301, 302, 303, 304,
                         305, 310, 320, 321, 332, 333, 334, 401, 402, 403, 404, 405, 410, 411,
-                        412, 413, 414, 415, 416, 420, 421, 422, 423}  # fmt: skip
+                        412, 413, 414, 415, 416, 420, 421, 422, 423} | ADDED_RULES  # fmt: skip
+    assert ADDED_RULES == set(range(430, 438))
 
 
 def test_ignored_rules_are_not_registered():

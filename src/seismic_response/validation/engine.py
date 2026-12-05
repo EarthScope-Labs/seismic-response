@@ -38,8 +38,9 @@ class Validator:
     """Evaluates rules level by level: networks, stations, channels and responses.
 
     Channel and response rules skip :func:`is_special` channels, channels their
-    condition's restrictions exempt, and :func:`is_empty` responses. Warnings are
-    dropped when ``ignore_warnings`` is set.
+    condition's restrictions exempt, and :func:`is_empty` responses. A ``response_only``
+    document gets only the response rules, and no document gets its ``skipped_rules``.
+    Warnings are dropped when ``ignore_warnings`` is set.
     """
 
     def __init__(self, ignore_warnings: bool = False, ignore_rules: Iterable[int] = ()) -> None:
@@ -48,34 +49,42 @@ class Validator:
 
     def validate(self, document: FDSNStationXML) -> Results:
         """Run every rule over every network in ``document``."""
+        rules = {
+            level: [r for r in level_rules.values() if r.id not in document.skipped_rules]
+            if level is Response or not document.response_only
+            else []
+            for level, level_rules in self.registry.by_level.items()
+        }
         results: Results = {}
         for network in document.networks:
-            self._network(results, network)
+            self._network(results, rules, network)
         return results
 
-    def _network(self, results: Results, network: Network) -> None:
-        for rule in self.registry.by_level[Network].values():
+    def _network(self, results: Results, rules: dict[type, list[Rule]], network: Network) -> None:
+        for rule in rules[Network]:
             self._report(results, rule, rule.condition.evaluate_network(network), network)
         for station in network.stations:
-            self._station(results, network, station)
+            self._station(results, rules, network, station)
 
-    def _station(self, results: Results, network: Network, station: Station) -> None:
-        for rule in self.registry.by_level[Station].values():
+    def _station(self, results: Results, rules: dict[type, list[Rule]], network: Network, station: Station) -> None:
+        for rule in rules[Station]:
             violations = rule.condition.evaluate_station(station)
             self._report(results, rule, violations, network, station)
         for channel in station.channels:
             if not is_special(channel):
-                self._channel(results, network, station, channel)
+                self._channel(results, rules, network, station, channel)
 
-    def _channel(self, results: Results, network: Network, station: Station, channel: Channel) -> None:
-        for rule in self.registry.by_level[Channel].values():
+    def _channel(
+        self, results: Results, rules: dict[type, list[Rule]], network: Network, station: Station, channel: Channel
+    ) -> None:
+        for rule in rules[Channel]:
             if not rule.condition.is_restricted(channel):
                 violations = rule.condition.evaluate_channel(channel)
                 self._report(results, rule, violations, network, station, channel)
         response = channel.response
         if is_empty(response):
             return
-        for rule in self.registry.by_level[Response].values():
+        for rule in rules[Response]:
             if not rule.condition.is_restricted(channel):
                 violations = rule.condition.evaluate_response(channel, response)
                 self._report(results, rule, violations, network, station, channel)

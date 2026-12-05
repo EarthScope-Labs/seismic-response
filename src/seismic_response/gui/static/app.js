@@ -171,7 +171,7 @@ async function loadSources(sources) {
   await refreshSources();
 }
 
-/** A failed StationXML load is still listed for validation. */
+/** A StationXML load whose responses could not be read is still listed for validation. */
 function keptNote(res) { return res.load !== undefined ? ' (listed for validation)' : ''; }
 
 function loadFiles(files) {
@@ -263,7 +263,7 @@ const V = {
   seq: 0,       // validation sequence number (to drop stale replies)
 };
 
-/** List the loaded StationXML sources, each with a Validate button. */
+/** List the loads, each with a Validate button; RESP and SAC PZ get the response rules only. */
 async function refreshSources() {
   let list = [];
   try { list = await backend.call('sources'); } catch (e) { /* backend gone: show nothing */ }
@@ -273,6 +273,11 @@ async function refreshSources() {
     const li = document.createElement('li');
     const name = document.createElement('span');
     name.className = 'val-name'; name.textContent = shortName(src.name); name.dataset.tip = src.name;
+    if (!src.stationxml) {
+      const note = document.createElement('span');
+      note.className = 'val-note'; note.textContent = 'response rules';
+      name.append(' ', note);
+    }
     const btn = document.createElement('button');
     btn.type = 'button'; btn.textContent = 'Validate'; btn.dataset.load = String(src.load);
     btn.setAttribute('aria-label', `Validate ${shortName(src.name)}`);

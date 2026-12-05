@@ -86,16 +86,22 @@ therefore evaluates with no `-u`, where evalresp fails and asks for `-u def`.
 `seismic_response.validation` checks [FDSN StationXML](https://www.fdsn.org/xml/station/) against the FDSN
 StationXML 1.1 schema and the EarthScope metadata completeness rules. It is a port of the Java
 [StationXML Validator](https://github.com/iris-edu/StationXML-Validator) 1.9.0: it applies the same rules and
-reports the same messages. Known differences, and the places where the rules behave differently from their
-descriptions, are listed in [validation-deviations.md](validation-deviations.md).
+reports the same messages. Rules 430-437, added here, check the numbers of the response: sensitivity against
+the stage gains, poles/zeros normalization, FIR coefficient sums, gain frequencies, conjugate pairs, pole
+stability, symmetric FIR delays and response-list values. Known differences, the added rules, and the places
+where the rules behave differently from their descriptions, are listed in
+[validation-deviations.md](validation-deviations.md).
 
 ```sh
 stationxml-validator <FILE> [OPTIONS]
 ```
 
-`FILE` is a StationXML document or a directory, which is searched recursively for input files. Files are
-recognized by their content, not their name. A file given directly that is not StationXML is an error; in a
-directory, such files are skipped with a warning. Every document is first validated against the StationXML 1.1 schema, then checked against the rules.
+`FILE` is a StationXML, RESP or SAC PZ file or a directory, which is searched recursively for input files. Files
+are recognized by their content, not their name. A file given directly in none of these formats is an error; in a
+directory, such files are skipped with a warning. Every StationXML document is first validated against the
+StationXML 1.1 schema, then checked against the rules. RESP and SAC PZ files carry only responses, so only the
+response rules are applied to them, except those that need the channel sample rate, and for SAC PZ those
+that need a stated decimation, normalization or gain frequency.
 
 | Option | Description |
 | --- | --- |
@@ -197,8 +203,8 @@ The page talks to the same Python through a small JSON API (`seismic_response.we
 server that is plain HTTP on the loopback interface (requests with a foreign `Host` or `Origin` are
 refused). On a static host it loads Pyodide from a CDN and runs the package in the browser.
 
-Each loaded StationXML file or fetch can be validated from the page, including files whose responses cannot be
-evaluated. Violations are listed below the stage table and link to their channel epoch; they download as the CSV
+Each loaded file or fetch can be validated from the page, including StationXML files whose responses cannot be
+evaluated; RESP and SAC PZ loads get the response rules. Violations are listed below the stage table and link to their channel epoch; they download as the CSV
 `stationxml-validator` prints. In the browser, lxml is loaded from Pyodide's package repository the first time a
 file is validated, and temporary networks are listed with an unknown year (the FDSN networks service is not
 queried).

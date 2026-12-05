@@ -3,7 +3,8 @@
 
 Each input file is validated by ``java -jar <jar> <file> [ARGS]`` and by this
 package's ``stationxml-validator <file> [ARGS]`` (in-process), and the two are
-compared on stdout and exit status. Arguments after ``--`` are passed to both.
+compared on stdout and exit status. Arguments after ``--`` are passed to both. The
+Python validator also ignores the rules Java does not have (``ADDED_RULES``).
 
 Messages are compared after normalizing formatting that differs between the two
 (see ``normalize_row``): number and date notation, ``null``/``None``, letter case
@@ -119,6 +120,23 @@ def run_java(path: str, args: list[str], java: str, jar: str, java_opts: list[st
     }
 
 
+def without_added_rules(args: list[str]) -> list[str]:
+    """``args`` with the rules absent from Java added to ``--ignore-rules``."""
+    from seismic_response.validation.registry import ADDED_RULES
+
+    ignored = set(ADDED_RULES)
+    rest = []
+    items = iter(args)
+    for arg in items:
+        if arg == "--ignore-rules":
+            ignored.update(int(r) for r in next(items, "").split(",") if r.strip())
+        elif arg.startswith("--ignore-rules="):
+            ignored.update(int(r) for r in arg.split("=", 1)[1].split(",") if r.strip())
+        else:
+            rest.append(arg)
+    return [*rest, "--ignore-rules", ",".join(map(str, sorted(ignored)))]
+
+
 def run_python(path: str, args: list[str]):
     from seismic_response.validation.cli import main
 
@@ -126,7 +144,7 @@ def run_python(path: str, args: list[str]):
     start = time.monotonic()
     try:
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
-            code = main([path, *args])
+            code = main([path, *without_added_rules(args)])
     except BaseException:  # noqa: BLE001 - any failure is a comparison result
         stderr.write(traceback.format_exc())
         code = None

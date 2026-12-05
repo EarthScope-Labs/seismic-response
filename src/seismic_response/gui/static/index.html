@@ -58,7 +58,7 @@
       <p id="loadMsg" class="msg" role="status"></p>
       <button type="button" id="clearBtn" title="Remove all loaded response metadata" disabled>Clear loaded responses</button>
       <div id="validation" class="validation" hidden>
-        <span id="valLabel" class="field-label">Validate StationXML (FDSN schema and metadata rules)</span>
+        <span id="valLabel" class="field-label">Validate (FDSN schema and metadata rules)</span>
         <ul id="valSources" class="val-sources" aria-labelledby="valLabel"></ul>
       </div>
     </section>
@@ -247,11 +247,13 @@
       is stage 0, the reported overall sensitivity. Untick a stage to leave it out of the calculation;
       <em>All</em>/<em>None</em> toggles every stage. Coloured stage numbers match the overlay curves.</p>
 
-    <h3>StationXML validation</h3>
-    <p>Each loaded StationXML file or fetch is listed under <em>Validate StationXML</em> in section 1, including
-      files whose responses could not be read. <em>Validate</em> checks it against the FDSN StationXML 1.1 schema
-      and the EarthScope metadata rules (network, station, channel and response levels), as the
-      <code>stationxml-validator</code> command does. Violations are listed below the stage table by rule
+    <h3>Validation</h3>
+    <p>Each loaded file or fetch is listed under <em>Validate</em> in section 1, including StationXML
+      files whose responses could not be read. <em>Validate</em> checks StationXML against the FDSN StationXML
+      1.1 schema and the EarthScope metadata rules (network, station, channel and response levels), and RESP
+      and SAC PZ against the response rules, as the <code>stationxml-validator</code> command does. Rules
+      430-437 check the response values numerically (normalization, gains, poles and zeros, FIR filters).
+      Violations are listed below the stage table by rule
       number; click a channel to make that epoch current. <em>Show warnings</em> hides or shows warnings, and
       <em>CSV</em> downloads the violations in the command's format. Temporary networks are listed with an
       unknown year, because the FDSN networks service is not queried from the page.</p>

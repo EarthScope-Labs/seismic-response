@@ -18,4 +18,5 @@
 402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 10] invalid input units COUNTS
 402,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 10] invalid output units COUNTS
 422,Error,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 03] Decimation:InputSampleRate 512000.0 != [stage 02] Decimation:InputSampleRate/Decimation:Factor 1.0
+433,Warning,IM,NV08,SHZ,,2011-06-15T00:00:00,2999-12-31T23:59:59,[stage 01] StageGain:Frequency 1 Hz is outside the passband, 4.8 dB below the peak between 0.01 and 100 Hz
 

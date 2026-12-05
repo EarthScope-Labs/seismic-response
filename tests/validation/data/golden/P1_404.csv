@@ -18,4 +18,5 @@
 402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 11] invalid output units COUNTS
 402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 12] invalid input units COUNTS
 402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 12] invalid output units COUNTS
+430,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Stage gains give 611621 at 1 Hz but InstrumentSensitivity is 244648 (150.0% apart)
 

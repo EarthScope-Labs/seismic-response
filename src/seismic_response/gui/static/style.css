@@ -246,6 +246,7 @@ th.usecol, td:first-child { width: 1%; padding-left: .3rem; padding-right: .3rem
 .val-sources { list-style: none; padding: 0; margin: .25rem 0 0; }
 .val-sources li { display: flex; align-items: center; gap: .5rem; font-size: .85rem; padding: .15rem 0; }
 .val-sources .val-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.val-sources .val-note { color: var(--muted); font-size: 0.85em; }
 .val-results { margin-top: 1rem; }
 .val-head { display: flex; align-items: center; gap: .6rem; }
 .val-head h3 { margin: 0; font-size: .95rem; overflow-wrap: anywhere; }

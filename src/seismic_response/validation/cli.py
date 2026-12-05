@@ -64,11 +64,11 @@ class _ArgumentParser(argparse.ArgumentParser):
 def argument_parser() -> argparse.ArgumentParser:
     parser = _ArgumentParser(
         prog="stationxml-validator",
-        description=f"FDSN StationXML Validator {__version__}",
+        description=f"FDSN StationXML Validator {__version__}: StationXML, and the response rules for RESP and SAC PZ",
         epilog="--rules, --units and --version take no other arguments.",
         add_help=False,
     )
-    parser.add_argument("file", nargs="?", help="StationXML file or a directory")
+    parser.add_argument("file", nargs="?", help="StationXML, RESP or SAC PZ file, or a directory")
     parser.add_argument("-i", "--input", help="input file or directory")
     parser.add_argument("-o", "--output", type=Path, help="write results to this file")
     parser.add_argument("--ignore-warnings", action="store_true", help="report errors only")
@@ -193,9 +193,9 @@ class Application:
             stream.flush()
 
     def read(self, path: Path) -> FDSNStationXML | None:
-        """Read StationXML; ``None`` if it cannot be read.
+        """Read StationXML, RESP or SAC PZ; ``None`` if it cannot be read.
 
-        When the input is a directory, files that are not StationXML are skipped with
+        When the input is a directory, files in none of these formats are skipped with
         a warning; otherwise they are an error.
         """
         LOGGER.info("Input file: %s", path)
@@ -203,7 +203,7 @@ class Application:
             return read_file(path)
         except UnrecognizedFileError as exc:
             if self.command_line.input is not None and self.command_line.input.is_dir():
-                LOGGER.warning("Skipping %s: not StationXML", path)
+                LOGGER.warning("Skipping %s: not StationXML, RESP or SAC PZ", path)
             else:
                 self._fail(exc)
         except SchemaValidationError as exc:

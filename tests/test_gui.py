@@ -177,23 +177,36 @@ def test_validate_schema_error():
     assert res["ok"] is False and res["schema"] is True and res["error"].startswith("line ")
 
 
-def test_validate_rejects_other_loads_and_bad_requests():
+def test_validate_resp_and_sacpz_against_the_response_rules():
     web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
-    assert json.loads(web_api.validate(0)) == {
-        "ok": False,
-        "schema": False,
-        "error": "Validation applies to StationXML",
-    }
-    assert json.loads(web_api.validate(5))["error"] == "No such load"
+    res = json.loads(web_api.validate(0))
+    assert res["ok"] and res["passed"] and res["networks"] == ["IU"]
+    web_api.load("pz_hz_fir_odd.resp", (DATA / "synthetic" / "pz_hz_fir_odd.resp").read_text())
+    res = json.loads(web_api.validate(1))
+    assert [(v["rule"], v["severity"], v["channel"]) for v in res["violations"]] == [
+        (431, "Warning", "BHZ"),
+        (432, "Warning", "BHZ"),
+    ]
+    web_api.load("PFO.pz", (DATA / "synthetic" / "sacpz_II_PFO_BHZ.pz").read_text())
+    assert json.loads(web_api.validate(2))["passed"]
+
+
+def test_validate_rejects_bad_requests():
+    web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
+    assert json.loads(web_api.validate(5)) == {"ok": False, "schema": False, "error": "No such load"}
     for args in [("x",), (None,), (0, "[1]"), (0, "{bad"), (0, '{"ignore_rules": ["x"]}')]:
         res = json.loads(web_api.call("validate", *args))
         assert res["ok"] is False and res["schema"] is False
 
 
-def test_sources_lists_stationxml_loads_and_clear_forgets_them():
+def test_sources_lists_loads_and_clear_forgets_them():
     web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
     web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes())
-    assert json.loads(web_api.sources()) == [{"load": 1, "name": "F1_220.xml", "stationxml": True}]
+    web_api.load("bad.txt", "not a response")
+    assert json.loads(web_api.sources()) == [
+        {"load": 0, "name": "RESP.IU.ANMO.00.BHZ", "stationxml": False},
+        {"load": 1, "name": "F1_220.xml", "stationxml": True},
+    ]
     web_api.clear()
     assert json.loads(web_api.sources()) == []
     web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes())

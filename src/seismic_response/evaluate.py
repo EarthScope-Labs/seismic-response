@@ -544,6 +544,8 @@ def _iir_trans(iir: IIRCoefficients, w: float, sint: float) -> complex:
     wt = w * sint
 
     def part(c: List[float]) -> Tuple[float, float]:
+        if not c:
+            return 0.0, 0.0
         xre, xim = c[0], 0.0
         for k in range(1, len(c)):
             xre += c[k] * math.cos(-(k * wt))

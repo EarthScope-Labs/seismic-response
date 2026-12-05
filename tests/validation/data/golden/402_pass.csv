@@ -7,4 +7,5 @@
 402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 05] invalid output units COUNTS
 402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 06] invalid input units COUNTS
 402,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 06] invalid output units COUNTS
+432,Warning,II,KDAK,VHZ,10,2014-10-08T01:50:00,2599-12-31T23:59:59,[stage 03] FIR coefficients sum to -3.90311e-07, a high-pass filter?
 

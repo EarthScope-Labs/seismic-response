@@ -1,13 +1,18 @@
 """The subset of the FDSN StationXML object model that the validation rules read.
 
 ``None`` means the element or attribute is absent. Element text is kept as written.
-Separate from :mod:`seismic_response.model`, which normalizes these values for evaluation.
+Separate from :mod:`seismic_response.model`, which normalizes these values for evaluation;
+each channel also carries its evaluation model, which the numerical response rules read.
 """
 
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from .. import model as evaluation_model
 
 
 @dataclass(eq=False)
@@ -119,6 +124,9 @@ class Channel(BaseNode):
     sensor: Equipment | None = None
     response: Response | None = None
     station: Station | None = field(default=None, repr=False)
+    #: The channel in the evaluation model, or ``None`` with the reason in ``evaluation_error``.
+    evaluation: evaluation_model.Channel | None = field(default=None, repr=False)
+    evaluation_error: str | None = None
 
 
 @dataclass(eq=False)
@@ -139,3 +147,7 @@ class FDSNStationXML:
     schema_version: str | None = None
     source: str | None = None
     networks: list[Network] = field(default_factory=list)
+    #: Converted from a format other than StationXML: only response rules apply.
+    response_only: bool = False
+    #: Rules that do not apply to the document's format.
+    skipped_rules: frozenset[int] = frozenset()

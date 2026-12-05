@@ -1,4 +1,4 @@
-// Smoke test: the package must import, give evalresp's numbers and validate StationXML under Pyodide (WebAssembly).
+// Smoke test: the package must import, give evalresp's numbers and validate StationXML and RESP under Pyodide (WebAssembly).
 //
 //   python -m seismic_response.gui --build web-dist     # builds seismic_response.zip
 //   cd tests/pyodide && npm install && node smoke.mjs ../../web-dist ../data/real
@@ -66,5 +66,7 @@ check("validation warnings", warnings.ok && warnings.warnings > 0 && warnings.vi
 const invalid = call("load", "invalid.xml", '<FDSNStationXML xmlns="http://www.fdsn.org/xml/station/1" schemaVersion="1.1"><Source>x</Source></FDSNStationXML>');
 const schema = call("validate", invalid.load);
 check("schema errors", schema.ok === false && schema.schema === true, JSON.stringify(schema));
+const respReport = call("validate", 0);
+check("validate RESP against the response rules", respReport.ok && respReport.passed, JSON.stringify(respReport).slice(0, 300));
 
 process.exit(failures ? 1 : 0);

@@ -232,3 +232,11 @@ def test_schema_error_outcomes():
     assert outcome(java, other_line) == compare.SCHEMA_ERROR_LINE_DIFFERS
     assert outcome(java, other) == compare.SCHEMA_ERROR_DIFFERS
     assert outcome(result("", 1, "no file"), result("", 1, "no file")) == compare.BOTH_UNREADABLE
+
+
+def test_python_ignores_rules_java_lacks():
+    added = ",".join(str(r) for r in range(430, 438))
+    assert compare.without_added_rules([]) == ["--ignore-rules", added]
+    args = compare.without_added_rules(["--ignore-warnings", "--ignore-rules", "412,101"])
+    assert args == ["--ignore-warnings", "--ignore-rules", "101,412," + added]
+    assert compare.without_added_rules(["--ignore-rules=412"])[-1] == "412," + added

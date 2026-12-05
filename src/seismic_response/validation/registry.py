@@ -2,6 +2,8 @@
 
 Rules 1xx apply to networks, 2xx to stations, 3xx to channels and 4xx to channel
 responses. Rules 322, 406, 417, 424 and 425 have conditions but are not registered.
+Rules 430-437 (:data:`ADDED_RULES`) check response values numerically; the Java
+StationXML Validator does not have them.
 """
 
 from __future__ import annotations
@@ -13,6 +15,7 @@ from .conditions import (
     CalibrationUnitCondition,
     CodeCondition,
     Condition,
+    ConjugateCondition,
     DecimationCondition,
     DecimationSampleRateCondition,
     DecimationStageGainCondition,
@@ -22,17 +25,24 @@ from .conditions import (
     EmptySensitivityCondition,
     EpochOverlapCondition,
     EpochRangeCondition,
+    FirDelayCondition,
+    FirSumCondition,
     FrequencyCondition,
+    GainFrequencyCondition,
     InstrumentSensitivityCondition,
     LocationCodeCondition,
     MissingDecimationCondition,
+    NormalizationCondition,
     NorthOrientationCondition,
     PolesZerosCondition,
     PolynomialCondition,
     ResponseListCondition,
+    ResponseListValuesCondition,
     SampleRateCondition,
     SeismometerUnitsCondition,
+    SensitivityResponseCondition,
     SensorCondition,
+    StabilityCondition,
     StageGainNonZeroCondition,
     StageGainProductCondition,
     StageSequenceCondition,
@@ -48,6 +58,9 @@ from .rules.rule import Rule
 
 #: The node types rules apply to, in the order the validator evaluates them.
 LEVELS: tuple[type, ...] = (Network, Station, Channel, Response)
+
+#: Rules that the Java StationXML Validator does not have.
+ADDED_RULES: frozenset[int] = frozenset(range(430, 438))
 
 _CODE = "[A-Z0-9_\\*\\?]"
 
@@ -160,6 +173,31 @@ def default_rules() -> list[tuple[int, type, Condition]]:
         (423, Response, DecimationStageGainCondition(
             "If Stage[N]:Decimation and Stage[N]:StageGain are included then Stage[N]:PolesZeros or Stage[N]:Coefficients or Stage[N]:ResponseList or Stage[N]:FIR must also be included.",
             restrictions=C1_C2)),
+
+        (430, Response, SensitivityResponseCondition(
+            "InstrumentSensitivity:Value must equal the product of all StageGain:Value, each carried to InstrumentSensitivity:Frequency through the response of its stage.",
+            restrictions=C1_C2_R1)),
+        (431, Response, NormalizationCondition(
+            "If Stage[N]:PolesZeros:PzTransferFunctionType is LAPLACE then Stage[N]:PolesZeros:NormalizationFactor must give a gain of 1 at Stage[N]:PolesZeros:NormalizationFrequency.",
+            restrictions=C1_C2_R1)),
+        (432, Response, FirSumCondition(
+            "Stage[N]:FIR coefficients must sum to 1.",
+            restrictions=C1_C2_R1)),
+        (433, Response, GainFrequencyCondition(
+            "Stage[N]:StageGain:Frequency must be below the Nyquist frequency of a digital Stage[N] and within 3 dB of the passband of Stage[N].",
+            restrictions=C1_C2_R1)),
+        (434, Response, ConjugateCondition(
+            "Complex Stage[N]:PolesZeros:Pole and Stage[N]:PolesZeros:Zero values must occur in complex conjugate pairs.",
+            restrictions=C1_C2_R1)),
+        (435, Response, StabilityCondition(
+            "Stage[N]:PolesZeros:Pole values must have Real < 0 if LAPLACE, or modulus < 1 if DIGITAL (Z-TRANSFORM).",
+            restrictions=C1_C2_R1)),
+        (436, Response, FirDelayCondition(
+            "If Stage[N]:FIR is symmetric then Stage[N]:Decimation:Delay must equal half its length, (number of coefficients - 1)/2 input samples.",
+            restrictions=C1_C2_R1)),
+        (437, Response, ResponseListValuesCondition(
+            "Stage[N]:ResponseList Frequency values must be positive and increasing, and Amplitude and Phase values finite with Amplitude >= 0.",
+            restrictions=C1_C2_R1)),
     ]
     # fmt: on
 

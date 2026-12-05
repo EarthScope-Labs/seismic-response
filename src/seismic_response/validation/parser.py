@@ -16,6 +16,8 @@ from typing import IO
 
 from lxml import etree
 
+from ..errors import SeismicResponseError
+from ..stationxml import parse_channel
 from .exceptions import StationXMLError, UnrecognizedFileError
 from .model import (
     FIR,
@@ -41,6 +43,7 @@ from .timeutil import parse_datetime
 
 NAMESPACE = "http://www.fdsn.org/xml/station/1"
 ROOT_TAG = f"{{{NAMESPACE}}}FDSNStationXML"
+_SNIFF_BYTES = 65536  # read to recognize RESP and SAC PZ before reading a whole file
 
 #: Printed by the command line tool before a schema or well-formedness error.
 SCHEMA_ERROR_PREAMBLE = (
@@ -147,15 +150,27 @@ def is_stationxml(path: str | os.PathLike) -> bool:
 
 
 def read_file(path: str | os.PathLike) -> FDSNStationXML:
-    """Read a StationXML file, recognized by its content.
+    """Read a StationXML, RESP or SAC PZ file, recognized by its content.
 
-    Raises :class:`UnrecognizedFileError` for a file that is not StationXML.
+    RESP and SAC PZ give a ``response_only`` document (see
+    :func:`~.convert.read_response_document`). Raises :class:`UnrecognizedFileError`
+    for a file in none of these formats.
     """
     if is_stationxml(path):
         return read_document(path)
-    if not os.path.exists(path):
-        raise StationXMLError(f"File {os.fspath(path)} does not exist")
-    raise UnrecognizedFileError(f"{os.fspath(path)} is not StationXML")
+    from .convert import read_response_document, response_format
+
+    try:
+        with open(path, "rb") as f:
+            content = f.read(_SNIFF_BYTES)
+            if response_format(content) is None:
+                raise UnrecognizedFileError(f"{os.fspath(path)} is not StationXML, RESP or SAC PZ")
+            content += f.read()
+    except OSError as exc:
+        if not os.path.exists(path):
+            raise StationXMLError(f"File {os.fspath(path)} does not exist") from exc
+        raise StationXMLError(str(exc)) from exc
+    return read_response_document(content, origin=os.path.basename(path))
 
 
 # Conversion helpers. The schema has already been checked, so required content exists.
@@ -269,7 +284,15 @@ def _node_fields(element: etree._Element) -> dict:
     }
 
 
-def _channel(element: etree._Element, station: Station) -> Channel:
+def _evaluation(element: etree._Element, network: str | None, station: str | None) -> dict:
+    """The ``evaluation`` and ``evaluation_error`` fields of a channel."""
+    try:
+        return {"evaluation": parse_channel(etree.tostring(element), network or "", station or "")}
+    except SeismicResponseError as exc:
+        return {"evaluation_error": str(exc)}
+
+
+def _channel(element: etree._Element, network: str | None, station: Station) -> Channel:
     sensor = _child(element, "Sensor")
     return Channel(
         **_node_fields(element),
@@ -285,17 +308,18 @@ def _channel(element: etree._Element, station: Station) -> Channel:
         sensor=None if sensor is None else Equipment(description=_text(_child(sensor, "Description"))),
         response=_response(_child(element, "Response")),
         station=station,
+        **_evaluation(element, network, station.code),
     )
 
 
-def _station(element: etree._Element) -> Station:
+def _station(element: etree._Element, network: str | None) -> Station:
     station = Station(
         **_node_fields(element),
         latitude=_float(_child(element, "Latitude")),
         longitude=_float(_child(element, "Longitude")),
         elevation=_float(_child(element, "Elevation")),
     )
-    station.channels = [_channel(c, station) for c in _children(element, "Channel")]
+    station.channels = [_channel(c, network, station) for c in _children(element, "Channel")]
     return station
 
 
@@ -304,7 +328,7 @@ def _document(root: etree._Element) -> FDSNStationXML:
         schema_version=root.get("schemaVersion"),
         source=_text(_child(root, "Source")),
         networks=[
-            Network(**_node_fields(n), stations=[_station(s) for s in _children(n, "Station")])
+            Network(**_node_fields(n), stations=[_station(s, n.get("code")) for s in _children(n, "Station")])
             for n in _children(root, "Network")
         ],
     )

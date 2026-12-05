@@ -32,7 +32,7 @@ from .model import (
 )
 from .timeutil import parse_iso_time
 
-__all__ = ["parse_stationxml", "looks_like_stationxml"]
+__all__ = ["parse_stationxml", "parse_channel", "looks_like_stationxml"]
 
 
 _ROOT_RE = re.compile(r"<(?:[\w.-]+:)?FDSNStationXML[\s>/]")
@@ -143,6 +143,15 @@ def parse_stationxml(source: Union[str, bytes], origin: str = "") -> List[Channe
     if not channels:
         raise ResponseParseError("No Channel elements found in StationXML")
     return channels
+
+
+def parse_channel(data: bytes, network: str, station: str, origin: str = "") -> Channel:
+    """Parse one serialized ``Channel`` element of the given network and station."""
+    try:
+        elem = ET.fromstring(data)
+    except ET.ParseError as exc:
+        raise ResponseParseError(f"Invalid XML: {exc}") from None
+    return _build_channel(elem, network, station, origin)
 
 
 def _date(value: Optional[str]) -> Optional[datetime]:

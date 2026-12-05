@@ -4,4 +4,7 @@
 402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 04] invalid output units COUNTS
 402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 05] invalid input units COUNTS
 402,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 05] invalid output units COUNTS
+430,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Stage gains give 80120.4 at 1 Hz but InstrumentSensitivity is 10 (801104.2% apart)
+436,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 04] Decimation:Delay 3.9063e-05 s of a symmetric FIR is not half its length, 0.0625 s
+436,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,[stage 05] Decimation:Delay 9.375e-05 s of a symmetric FIR is not half its length, 0.15 s
 
