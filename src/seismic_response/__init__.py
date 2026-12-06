@@ -11,7 +11,8 @@ complex frequency response with results that match the C ``evalresp`` program::
     result = chan.evaluate(freqs, unit="vel")
     print(result.amplitudes[0], result.phases(unwrap=True)[0])
 
-The package is pure Python (no dependencies) so it also runs under Pyodide.
+Response evaluation is pure Python, so it also runs under Pyodide; StationXML validation
+(:func:`validate_stationxml`) needs lxml.
 """
 
 __version__ = "0.2.0"

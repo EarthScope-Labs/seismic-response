@@ -158,8 +158,8 @@ def _distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
 class DistanceCondition(Condition):
     """Rule 222: channels lie within ``margin_km`` of their station."""
 
-    def __init__(self, description: str, *, margin_km: float, required: bool = True) -> None:
-        super().__init__(description, required=required)
+    def __init__(self, description: str, *, margin_km: float) -> None:
+        super().__init__(description)
         self.margin_km = margin_km
 
     def evaluate_station(self, station: Station) -> list[Violation]:

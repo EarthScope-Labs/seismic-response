@@ -33,8 +33,6 @@ _CONTENT_TYPES = {
     ".js": "text/javascript; charset=utf-8",
     ".css": "text/css; charset=utf-8",
     ".svg": "image/svg+xml",
-    ".zip": "application/zip",
-    ".json": "application/json",
     ".ico": "image/x-icon",
 }
 
@@ -61,17 +59,14 @@ def build_static(dest: Path) -> None:
         if f.is_file():
             shutil.copy2(f, dest / f.name)
     (dest / "seismic_response.zip").write_bytes(package_zip())
-    (dest / "version.json").write_text(json.dumps({"version": __version__}), encoding="utf-8")
 
 
 class _Handler(BaseHTTPRequestHandler):
     server_version = f"seismic-response/{__version__}"
     timeout = 30  # seconds a connection may stall before it is dropped
 
-    # Quiet by default
-    def log_message(self, fmt, *args):  # noqa: D401
-        if getattr(self.server, "verbose", False):
-            super().log_message(fmt, *args)
+    def log_message(self, fmt, *args):  # no request log
+        pass
 
     def _host_ok(self) -> bool:
         """Reject requests whose Host/Origin is not this server (DNS rebinding / CSRF guard)."""
@@ -99,8 +94,6 @@ class _Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path == "/api/ping":
             return self._send(200, json.dumps({"ok": True, "version": __version__}).encode(), "application/json")
-        if path == "/seismic_response.zip":
-            return self._send(200, package_zip(), "application/zip")
         name = "index.html" if path in ("/", "") else path.lstrip("/")
         target = (STATIC_DIR / name).resolve()
         if STATIC_DIR.resolve() not in target.parents or not target.is_file():
@@ -144,7 +137,6 @@ class _Server(ThreadingHTTPServer):
     def __init__(self, *a, **kw):
         super().__init__(*a, **kw)
         self.lock = threading.Lock()
-        self.verbose = False
 
 
 def serve(

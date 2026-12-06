@@ -17,7 +17,6 @@ import os
 from collections.abc import Iterable
 
 from .. import __version__
-from ..stationxml import looks_like_stationxml
 from .convert import document_from_channels, read_response_document
 from .engine import Results, Validator
 from .exceptions import StationXMLError, TemporaryNetworkLookupError, UnrecognizedFileError
@@ -47,7 +46,7 @@ def validate(
         document = read_file(source)
     else:
         content = source if isinstance(source, bytes) else source.read()
-        document = read_document(content) if looks_like_stationxml(content) else read_response_document(content)
+        document = read_document(content) if is_stationxml(content) else read_response_document(content)
     return Validator(ignore_warnings, ignore_rules).validate(document)
 
 

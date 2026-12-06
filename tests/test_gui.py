@@ -87,6 +87,17 @@ def test_errors_are_returned_not_raised():
     assert not json.loads(web_api.load("junk.txt", "nothing useful here"))["ok"]
     assert not json.loads(web_api.evaluate_response(request(stages=[40, 50])))["ok"]
     assert json.loads(web_api.call("nonsense"))["ok"] is False
+    # JSON 1e999 is an infinite float, which int() rejects with OverflowError
+    huge = '{"channel": 0, "frequencies": {"count": 1e999}}'
+    for reply in (
+        web_api.call("evaluate", huge),
+        web_api.call("export", huge, "fap"),
+        web_api.call("select", "*", None, float("inf")),
+        web_api.call("validate", float("inf")),
+        web_api.call("validate", 0, '{"ignore_rules": [1e999]}'),
+        web_api.call("version", "extra argument"),
+    ):
+        assert json.loads(reply)["ok"] is False
 
 
 @pytest.mark.parametrize(
@@ -313,7 +324,7 @@ def test_package_zip_for_pyodide_is_sources_and_schemas_without_gui():
 def test_static_build(tmp_path):
     server.build_static(tmp_path / "site")
     produced = {p.name for p in (tmp_path / "site").iterdir()}
-    assert {"index.html", "app.js", "style.css", "seismic_response.zip", "version.json"} <= produced
+    assert {"index.html", "app.js", "style.css", "seismic_response.zip"} <= produced
 
 
 def test_exclude_stages_and_version():

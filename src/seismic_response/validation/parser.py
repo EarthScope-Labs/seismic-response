@@ -136,8 +136,9 @@ class _RootTarget:
         return None
 
 
-def is_stationxml(path: str | os.PathLike) -> bool:
-    """True if the file's root element is ``FDSNStationXML`` in the StationXML namespace.
+def is_stationxml(source: str | os.PathLike | bytes) -> bool:
+    """True if the root element of a file, or of content given as bytes, is ``FDSNStationXML``
+    in the StationXML namespace.
 
     Only the root start tag is read, so a document that is malformed after it is
     still recognized.
@@ -145,7 +146,7 @@ def is_stationxml(path: str | os.PathLike) -> bool:
     target = _RootTarget()
     parser = etree.XMLParser(target=target, resolve_entities=False, no_network=True, huge_tree=True)
     with contextlib.suppress(_RootFound, etree.XMLSyntaxError, OSError):
-        etree.parse(os.fspath(path), parser)
+        etree.parse(io.BytesIO(source) if isinstance(source, bytes) else os.fspath(source), parser)
     return target.tag == ROOT_TAG
 
 

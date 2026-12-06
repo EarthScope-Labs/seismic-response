@@ -4,7 +4,7 @@ from datetime import datetime, timezone
 
 import pytest
 
-from seismic_response.validation.timeutil import is_after, is_before, parse_datetime, to_text
+from seismic_response.validation.timeutil import is_after, parse_datetime, to_text
 
 
 @pytest.mark.parametrize(
@@ -51,7 +51,4 @@ def test_comparisons():
     late = parse_datetime("2021-01-01T00:00:00")
     assert is_after(late, early)
     assert not is_after(early, late)
-    assert is_before(early, late)
-    assert not is_before(late, early)
     assert is_after(None, early)
-    assert is_before(early, None)

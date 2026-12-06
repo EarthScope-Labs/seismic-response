@@ -74,10 +74,3 @@ def is_after(one: datetime | None, two: datetime | None) -> bool:
     if one is None or two is None:
         return True
     return one > two
-
-
-def is_before(one: datetime | None, two: datetime | None) -> bool:
-    """``one < two``; true when either is missing."""
-    if one is None or two is None:
-        return True
-    return one < two

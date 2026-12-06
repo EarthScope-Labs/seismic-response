@@ -13,7 +13,7 @@ import io
 import re
 import xml.etree.ElementTree as ET
 from datetime import datetime
-from typing import List, Optional, Union
+from typing import Any, Callable, List, Optional, Union
 
 from .errors import ResponseParseError
 from .model import (
@@ -35,15 +35,25 @@ from .timeutil import parse_iso_time
 __all__ = ["parse_stationxml", "parse_channel", "looks_like_stationxml"]
 
 
-_ROOT_RE = re.compile(r"<(?:[\w.-]+:)?FDSNStationXML[\s>/]")
+# XML declaration, processing instruction, comment or DOCTYPE before the root element
+_PROLOG = r"\s*(?:<\?.*?\?>|<!--.*?-->|<!DOCTYPE[^>\[]*(?:\[.*?\])?\s*>)"
+_ROOT = r"\s*<(?:[\w.-]+:)?FDSNStationXML[\s>/]"
+_PROLOG_RE, _ROOT_RE = re.compile(_PROLOG, re.S), re.compile(_ROOT)
+_PROLOG_RE_B, _ROOT_RE_B = re.compile(_PROLOG.encode(), re.S), re.compile(_ROOT.encode())
 
 
 def looks_like_stationxml(text: Union[str, bytes]) -> bool:
-    """True if the first 4 KB contain an ``FDSNStationXML`` root element (any namespace prefix)."""
-    head = text[:4096]
-    if isinstance(head, bytes):
-        head = head.decode("utf-8", errors="replace")
-    return _ROOT_RE.search(head) is not None
+    """True if the root element is ``FDSNStationXML`` (any namespace prefix).
+
+    Any XML declaration, comments, processing instructions and DOCTYPE before it are skipped.
+    """
+    if isinstance(text, bytes):
+        prolog, root, pos = _PROLOG_RE_B, _ROOT_RE_B, 3 if text.startswith(b"\xef\xbb\xbf") else 0
+    else:
+        prolog, root, pos = _PROLOG_RE, _ROOT_RE, 1 if text.startswith("﻿") else 0
+    while m := prolog.match(text, pos):
+        pos = m.end()
+    return root.match(text, pos) is not None
 
 
 def _local(tag: str) -> str:
@@ -62,11 +72,12 @@ def _children(elem: ET.Element, name: str) -> List[ET.Element]:
 
 
 def _text(elem: Optional[ET.Element], name: Optional[str] = None, default: Optional[str] = None) -> str:
+    """Stripped text of child ``name`` of ``elem``, or of ``elem`` itself without a name."""
     target = _child(elem, name) if (elem is not None and name is not None) else elem
     if target is None or target.text is None or not target.text.strip():
         if default is not None:
             return default
-        raise ResponseParseError(f"StationXML element <{name}> is missing or empty")
+        raise ResponseParseError(f"StationXML element <{_name(elem, name)}> is missing or empty")
     return target.text.strip()
 
 
@@ -75,7 +86,13 @@ def _float(elem: Optional[ET.Element], name: Optional[str] = None, default: Opti
     try:
         return float(text)
     except ValueError:
-        raise ResponseParseError(f"StationXML element <{name}>: cannot convert {text!r} to a number") from None
+        raise ResponseParseError(
+            f"StationXML element <{_name(elem, name)}>: cannot convert {text!r} to a number"
+        ) from None
+
+
+def _name(elem: Optional[ET.Element], name: Optional[str]) -> Optional[str]:
+    return name if name is not None or elem is None else _local(elem.tag)
 
 
 def _to_int(value: float, name: str) -> int:
@@ -90,13 +107,6 @@ def _int(text: Optional[str], what: str) -> int:
         return int((text or "").strip())
     except ValueError:
         raise ResponseParseError(f"StationXML {what}: cannot convert {text!r} to an integer") from None
-
-
-def _number(text: str, name: str) -> float:
-    try:
-        return float(text)
-    except ValueError:
-        raise ResponseParseError(f"StationXML element <{name}>: cannot convert {text!r} to a number") from None
 
 
 def _units(elem: ET.Element, name: str) -> Optional[str]:
@@ -267,27 +277,24 @@ def _fill_poles_zeros(stage: Stage, elem: ET.Element) -> None:
     if ttype not in kinds:
         raise ResponseParseError(f"unsupported PzTransferFunctionType {ttype!r}")
 
-    def collect(name: str) -> List[complex]:
-        items = []
-        for z in _children(elem, name):
-            number = _int(z.get("number", str(len(items))), f"<{name}> number")
-            items.append((number, complex(_float(z, "Real"), _float(z, "Imaginary"))))
-        return [v for _, v in sorted(items, key=lambda x: x[0])]
+    def root(z: ET.Element) -> complex:
+        return complex(_float(z, "Real"), _float(z, "Imaginary"))
 
     stage.filter = PolesZeros(
         kind=kinds[ttype],
-        zeros=collect("Zero"),
-        poles=collect("Pole"),
+        zeros=_indexed(elem, "Zero", "number", root),
+        poles=_indexed(elem, "Pole", "number", root),
         a0=_float(elem, "NormalizationFactor"),
         a0_freq=_float(elem, "NormalizationFrequency"),
     )
 
 
-def _indexed(elem: ET.Element, name: str) -> List[float]:
+def _indexed(elem: ET.Element, name: str, attr: str = "i", value: Callable[[ET.Element], Any] = _float) -> List[Any]:
+    """Values of the ``name`` children, ordered by their ``attr`` attribute (document order where it is absent)."""
     items = []
     for c in _children(elem, name):
-        idx = c.get("i")
-        items.append((_int(idx, f"<{name}> index") if idx is not None else len(items), _number(_text(c), name)))
+        idx = c.get(attr)
+        items.append((_int(idx, f"<{name}> {attr}") if idx is not None else len(items), value(c)))
     return [v for _, v in sorted(items, key=lambda x: x[0])]
 
 
@@ -325,11 +332,8 @@ def _fill_fir(stage: Stage, elem: ET.Element) -> None:
 
 def _fill_polynomial(stage: Stage, elem: ET.Element) -> None:
     _set_units(stage, elem)
-    items = []
-    for c in _children(elem, "Coefficient"):
-        items.append((_int(c.get("number", str(len(items))), "<Coefficient> number"), _number(_text(c), "Coefficient")))
     stage.filter = Polynomial(
-        coefficients=[v for _, v in sorted(items, key=lambda x: x[0])],
+        coefficients=_indexed(elem, "Coefficient", "number"),
         approximation_type="M",
         frequency_units="B",
         lower_freq_bound=_float(elem, "FrequencyLowerBound", 0.0),

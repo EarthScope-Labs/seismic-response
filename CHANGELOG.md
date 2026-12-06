@@ -37,6 +37,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Fixed
 
 - Evaluate digital Coefficients with denominators but no numerators as a zero response instead of failing with IndexError
+- Recognize StationXML after a long prolog, return every GUI API error, and fix GUI channel filter and redraw bugs
 
 ## [0.2.0] - 2026-11-18
 

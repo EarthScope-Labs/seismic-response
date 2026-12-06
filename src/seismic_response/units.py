@@ -28,6 +28,7 @@ __all__ = [
     "UNDEF",
     "classify_units",
     "motion_unit_name",
+    "unit_symbol",
 ]
 
 # Unit classes (names follow evalresp)
@@ -86,7 +87,7 @@ def classify_units(text: Optional[str]) -> Tuple[int, float]:
     if line.startswith("C -"):
         return CENTIGRADE, 1.0
 
-    m = _MOTION_RE.match(_SYMBOL_END_RE.split(line.strip(), 1)[0])
+    m = _MOTION_RE.match(unit_symbol(line))
     if m:
         rest = m.group("rest")
         unit_class = DIS if not rest else VEL if rest in ("/S", "/SEC") else ACC
@@ -98,6 +99,15 @@ def classify_units(text: Optional[str]) -> Tuple[int, float]:
         return VOLTS, 1.0
 
     return UNDEF, 1.0
+
+
+def unit_symbol(text: str) -> str:
+    """The unit symbol: the text before the first space, hyphen, comma, semicolon or parenthesis.
+
+    >>> unit_symbol("M/S - Velocity in Meters Per Second")
+    'M/S'
+    """
+    return _SYMBOL_END_RE.split(text.strip(), 1)[0]
 
 
 def motion_unit_name(unit_class: int) -> str:

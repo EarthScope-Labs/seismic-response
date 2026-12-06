@@ -95,9 +95,6 @@ class _Block:
     def add(self, field: int, content: str) -> None:
         self.fields.setdefault(field, []).append(content)
 
-    def has(self, field: int) -> bool:
-        return field in self.fields
-
     def value(self, field: int, default: Optional[str] = None) -> str:
         """The text after the first ``:`` of a labelled field."""
         try:
@@ -108,8 +105,7 @@ class _Block:
             raise ResponseParseError(
                 f"Blockette {self.number} field {field:02d} missing (blockette starting at RESP line {self.line_no})"
             ) from None
-        idx = raw.find(":")
-        return (raw[idx + 1 :] if idx >= 0 else raw).strip()
+        return _after_colon(raw)
 
     def number_value(self, field: int, kind=float, default=None):
         if default is not None and field not in self.fields:
@@ -177,10 +173,8 @@ def parse_resp(text: str, origin: str = "") -> List[Channel]:
                 chan.end_time = _time_or_error(_after_colon(content), line_no)
             continue
 
-        if blkt == 60 or 41 <= blkt <= 48 or blkt in (31, 33, 34, 35):
-            if chan is not None and blkt in (60,):
-                raise ResponseParseError(f"RESP line {line_no}: dictionary references (blockette 60) are not supported")
-            continue
+        if blkt == 60 and chan is not None:
+            raise ResponseParseError(f"RESP line {line_no}: dictionary references (blockette 60) are not supported")
 
         if blkt not in _STAGE_BLOCKETTES or chan is None:
             continue
@@ -321,32 +315,15 @@ def _build_filter(b: _Block) -> Tuple[object, Optional[str], Optional[str]]:
         code = b.value(5)[:1]
         if code not in ("A", "B", "C"):
             raise ResponseParseError(f"RESP line {b.line_no}: unexpected FIR symmetry code {code!r}")
-        count = b.number_value(8, int)
-        rows = b.rows(9)
-        if len(rows) < count:
-            raise ResponseParseError(f"RESP line {b.line_no}: FIR declares {count} coefficients but has {len(rows)}")
-        try:
-            coeffs = [float(r[1]) for r in rows[:count]]
-        except (ValueError, IndexError):
-            raise ResponseParseError(f"RESP line {b.line_no}: bad FIR coefficient line") from None
+        coeffs = _real_rows(b, 9, b.number_value(8, int), "FIR coefficient")
         return FIR(code, coeffs), in_units, out_units
 
     if n == 62:
         if _type_code(b) != "P":
             raise ResponseParseError(f"RESP line {b.line_no}: unexpected polynomial type")
-        count = b.number_value(14, int)
-        rows = b.rows(15)
-        if len(rows) < count:
-            raise ResponseParseError(
-                f"RESP line {b.line_no}: polynomial declares {count} coefficients but has {len(rows)}"
-            )
-        try:
-            coeffs = [float(r[1]) for r in rows[:count]]
-        except (ValueError, IndexError):
-            raise ResponseParseError(f"RESP line {b.line_no}: bad polynomial coefficient line") from None
         return (
             Polynomial(
-                coefficients=coeffs,
+                coefficients=_real_rows(b, 15, b.number_value(14, int), "polynomial coefficient"),
                 approximation_type=b.value(7, "M")[:1],
                 frequency_units=b.value(8, "B")[:1],
                 lower_freq_bound=b.number_value(9, float, 0.0),

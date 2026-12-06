@@ -41,6 +41,7 @@ from .model import (
     PolesZeros,
     Polynomial,
     ResponseList,
+    Stage,
 )
 
 __all__ = [
@@ -50,6 +51,7 @@ __all__ = [
     "ResponseInfo",
     "StageInfo",
     "phase_degrees",
+    "stage_response",
     "unwrap_phase",
 ]
 
@@ -253,14 +255,13 @@ class _Work:
 
 
 class _Options:
-    def __init__(self, unit, stages, use_total_sensitivity, use_estimated_delay, b62_x, exclude=None):
+    def __init__(self, unit, stages, use_estimated_delay, b62_x, exclude=None):
         key = (unit or "def").lower()
         if key not in _UNIT_OPTIONS:
             raise ResponseValueError(f"Unit must be one of 'def', 'dis', 'vel', 'acc'; got {unit!r}")
         self.unit_key = key
         self.unit = _UNIT_OPTIONS[key]
         self.start, self.stop = stages if stages is not None else (None, None)
-        self.use_total_sensitivity = use_total_sensitivity
         self.use_estimated_delay = use_estimated_delay
         self.b62_x = b62_x
         self.exclude = frozenset(int(x) for x in exclude) if exclude else frozenset()
@@ -394,6 +395,8 @@ def _prepare(channel: Channel, opts: _Options) -> _Work:
         gain = st.gain
         if kind != _GAIN_ONLY:
             if in_class == U.UNDEF or out_class == U.UNDEF:
+                if kind == _NOFILTER:
+                    raise ResponseValueError(f"{ident}: stage {st.sequence} has no filter and no gain")
                 raise ResponseValueError(f"{ident}: undefined units in stage {st.sequence}")
             if gain is None and kind != _POLY:
                 _warn(work, f"{ident}: Missing gain in stage {st.sequence} - using unit gain at 1Hz")
@@ -571,7 +574,7 @@ def _time_shift(delay: float, w: float) -> complex:
     return complex(math.cos(w * delay), math.sin(w * delay))
 
 
-def _filter_response(ws: _WStage, freq: float, index: int, opts: _Options, ident: str) -> Optional[complex]:
+def _filter_response(ws: _WStage, freq: float, index: int, opts: _Options) -> Optional[complex]:
     """Response of a stage's filter (and decimation delay) at one frequency, or ``None``."""
     w = 2 * math.pi * freq
     f = ws.filter
@@ -757,9 +760,6 @@ def _convert_to_units(inp: int, out: int, value: complex, w: float) -> complex:
     return value
 
 
-# --------------------------------------------------------------------------- public API
-
-
 # --------------------------------------------------------------------------- response-list interpolation
 
 
@@ -884,6 +884,34 @@ def _interpolate_list(rl: ResponseList, used: Sequence[float], work: _Work, iden
     return ResponseList(list(used), amps, phases)
 
 
+# --------------------------------------------------------------------------- public API
+
+
+def stage_response(stage: Stage, frequency: float) -> Optional[complex]:
+    """Response of a stage's filter at ``frequency`` (Hz) as stated, including its A0 or H0.
+
+    Nothing is renormalized and the stage gain is not applied.  ``None`` when the stage has
+    no poles/zeros, FIR or IIR filter, or a digital filter has no finite positive input
+    sample rate.
+    """
+    f = stage.filter
+    if isinstance(f, PolesZeros) and f.kind != Z_TRANSFORM:
+        return _analog_trans(f, frequency)
+    if not isinstance(f, (PolesZeros, FIR, IIRCoefficients)):
+        return None
+    rate = stage.decimation.input_sample_rate if stage.decimation is not None else 0.0
+    if not (rate > 0 and math.isfinite(rate)):
+        return None
+    w, sint = 2 * math.pi * frequency, 1.0 / rate
+    if isinstance(f, PolesZeros):
+        return _iir_pz_trans(f, w, sint)
+    if isinstance(f, IIRCoefficients):
+        return _iir_trans(f, w, sint)
+    if not f.coefficients:
+        return None
+    return (_fir_sym_trans if f.symmetry in ("B", "C") else _fir_asym_trans)(f, w, sint)
+
+
 def evaluate(
     channel: Channel,
     frequencies: Sequence[float],
@@ -933,7 +961,7 @@ def evaluate(
         requested frequencies (those outside any list's range are dropped) instead of
         reporting the listed frequencies.
     """
-    opts = _Options(unit, stages, use_total_sensitivity, use_estimated_delay, b62_x, exclude_stages)
+    opts = _Options(unit, stages, use_estimated_delay, b62_x, exclude_stages)
     ident = channel.nslc
     # A stage-0 sensitivity alone has no response to evaluate.
     if channel.stages and all(s.sequence == 0 and s.filter is None for s in channel.stages):
@@ -978,7 +1006,7 @@ def evaluate(
         val = complex(1.0, 0.0)
         infinite = False
         for ws in selected:
-            r = _filter_response(ws, fr, idx, opts, ident)
+            r = _filter_response(ws, fr, idx, opts)
             if r is not None:
                 if ws.kind == _PZ and _is_infinite(r):
                     infinite = True

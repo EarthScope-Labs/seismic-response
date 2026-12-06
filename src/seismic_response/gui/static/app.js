@@ -104,7 +104,7 @@ function maxOf(a) { let m = -Infinity; for (const v of a) if (v > m) m = v; retu
 /* ------------------------------------------------------------------ helpers */
 
 function globToRegExp(glob) {
-  const esc = glob.replace(/[.+^${}()|\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
+  const esc = glob.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '.*').replace(/\?/g, '.');
   return new RegExp('^' + esc + '$', 'i');
 }
 
@@ -653,16 +653,16 @@ function checkRequest(req) {
 
 const recompute = debounce(async () => {
   $('alerts').innerHTML = '';
-  if (S.cur === null) {
-    S.seq++;
+  const req = S.cur === null ? null : buildRequest();
+  const bad = req && checkRequest(req);
+  if (!req || bad) {
+    S.seq++; // drop any evaluation still in flight
     S.last = null; S.request = null; S.results = [];
     drawEmpty();
     updateAll();
+    if (bad) showAlert('error', bad);
     return;
   }
-  const req = buildRequest();
-  const bad = checkRequest(req);
-  if (bad) { showAlert('error', bad); return; }
   const plotted = plottedEpochs();
   const single = plotted.length === 1;
   const mine = ++S.seq;
@@ -1309,7 +1309,7 @@ function wire() {
     $(id).addEventListener('input', recompute);
     $(id).addEventListener('change', recompute);
   }
-  for (const id of ['showRefs', 'showPoints']) $(id).addEventListener('change', () => { if (S.last) drawBode(); });
+  for (const id of ['showRefs', 'showPoints']) $(id).addEventListener('change', () => { if (S.results.length) drawBode(); });
   document.querySelectorAll('input[name=spacing]').forEach((r) => r.addEventListener('change', recompute));
 
   const menu = $('exportMenu'), btn = $('exportBtn');
@@ -1321,7 +1321,7 @@ function wire() {
   let wasNarrow = layout();
   window.addEventListener('resize', debounce(() => {
     const narrow = layout();
-    if (narrow !== wasNarrow) { wasNarrow = narrow; if (S.last) drawBode(); }
+    if (narrow !== wasNarrow) { wasNarrow = narrow; if (S.results.length) drawBode(); }
   }, 150));
 }
 

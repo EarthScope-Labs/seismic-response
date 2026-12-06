@@ -116,8 +116,15 @@ def test_stationxml_prefixed_root_is_detected():
 
 
 def test_stationxml_detected_after_long_header():
-    text = "<?xml version='1.0'?><!--" + "x" * 2000 + "-->" + _xml().split("?>", 1)[1]
+    text = "﻿<?xml version='1.0'?><!--" + "x" * 8000 + "-->\n<!DOCTYPE x>" + _xml().split("?>", 1)[1]
     assert sr.looks_like_stationxml(text)
+    assert sr.looks_like_stationxml(text.encode())
+    assert len(sr.parse_response(text.encode())) == 1
+
+
+def test_stationxml_root_must_come_first():
+    assert not sr.looks_like_stationxml("B050F03 Station: <FDSNStationXML >\n")
+    assert not sr.looks_like_stationxml("<root><FDSNStationXML/></root>")
 
 
 def test_web_api_select_bad_time_returns_error():

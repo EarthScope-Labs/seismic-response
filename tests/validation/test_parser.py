@@ -87,6 +87,14 @@ def test_is_stationxml(tmp_path):
     assert not is_stationxml(empty)
 
 
+def test_bytes_and_paths_are_recognized_alike(tmp_path):
+    text = data("pass.xml").read_bytes().replace(b"?>", b"?><!--" + b"x" * 8000 + b"-->", 1)
+    path = tmp_path / "long-prolog.xml"
+    path.write_bytes(text)
+    assert is_stationxml(text) and is_stationxml(path)
+    assert validate(text).keys() == validate(path).keys()
+
+
 def test_is_stationxml_malformed_after_root(tmp_path):
     text = data("pass.xml").read_text().replace("<Network", "<Network &bogus;", 1)
     path = tmp_path / "entity.xml"

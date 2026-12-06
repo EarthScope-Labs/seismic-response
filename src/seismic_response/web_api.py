@@ -17,7 +17,7 @@ from typing import Any, Dict, List, Optional, Tuple, Union
 
 from . import __version__, parse_response
 from .errors import ChannelNotFoundError, ResponseValueError, SeismicResponseError
-from .evaluate import evaluate, generate_frequencies
+from .evaluate import evaluate, generate_frequencies, phase_degrees
 from .model import Channel
 from .output import render
 from .selection import select_channels
@@ -51,7 +51,7 @@ def _num(x: float) -> Optional[float]:
 
 
 def _stage_json(st) -> Dict[str, Any]:
-    d = {
+    return {
         "sequence": st.sequence,
         "kind": st.filter_kind,
         "input_units": st.input_units,
@@ -61,7 +61,6 @@ def _stage_json(st) -> Dict[str, Any]:
         "sample_rate": _num(st.decimation.input_sample_rate) if st.decimation else None,
         "decimation_factor": st.decimation.factor if st.decimation else None,
     }
-    return d
 
 
 def _channel_json(index: int, c: Channel) -> Dict[str, Any]:
@@ -142,7 +141,7 @@ def select(source_id: str = "*", time: Optional[str] = None, load: Optional[int]
     try:
         t = parse_iso_time(time) if time else None
         wanted = int(load) if load is not None else None
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         return json.dumps({"ok": False, "error": str(exc)})
     pattern = source_id or "*"
     pool = [c for c, n in zip(_store, _loads) if wanted is None or n == wanted]
@@ -206,7 +205,7 @@ def evaluate_response(request: str) -> str:
         res = _compute(req)
     except SeismicResponseError as exc:
         return json.dumps({"ok": False, "error": str(exc)})
-    except (ValueError, TypeError, KeyError) as exc:
+    except (ValueError, TypeError, KeyError, OverflowError) as exc:
         return json.dumps({"ok": False, "error": f"Invalid request: {exc}"})
 
     unwrap = bool(req.get("unwrap", False))
@@ -243,17 +242,11 @@ def evaluate_response(request: str) -> str:
         out["stage_values"] = {
             str(seq): {
                 "amplitude": [_num(abs(v)) for v in vals],
-                "phase": [_num(p) for p in _phases(vals, unwrap)],
+                "phase": [_num(p) for p in phase_degrees(vals, unwrap=unwrap)],
             }
             for seq, vals in res.stage_values.items()
         }
     return json.dumps(out)
-
-
-def _phases(values, unwrap):
-    from .evaluate import phase_degrees
-
-    return phase_degrees(values, unwrap=unwrap)
 
 
 def export_text(request: str, fmt: str = "fap") -> str:
@@ -264,9 +257,9 @@ def export_text(request: str, fmt: str = "fap") -> str:
     """
     try:
         req = json.loads(request)
-        res = _compute(req)
+        res = _compute({**req, "per_stage": False} if isinstance(req, dict) else req)
         parts = render(res, fmt, unwrap=bool(req.get("unwrap", False)))
-    except (SeismicResponseError, ValueError, TypeError, KeyError) as exc:
+    except (SeismicResponseError, ValueError, TypeError, KeyError, OverflowError) as exc:
         return json.dumps({"ok": False, "error": str(exc)})
     if len(parts) == 1:
         return json.dumps({"ok": True, "filename": parts[0][0], "text": parts[0][1]})
@@ -320,7 +313,7 @@ def validate(load: int, options: str = "{}") -> str:
         ignore_rules = [int(r) for r in opts.get("ignore_rules") or []]
         ignore_warnings = bool(opts.get("ignore_warnings", False))
         load_id = int(load)
-    except (ValueError, TypeError) as exc:
+    except (ValueError, TypeError, OverflowError) as exc:
         return json.dumps({"ok": False, "schema": False, "error": f"Invalid request: {exc}"})
     if load_id not in _sources:
         return json.dumps({"ok": False, "schema": False, "error": "No such load"})
@@ -375,9 +368,12 @@ _FUNCTIONS = {
 
 
 def call(name: str, *args: Any) -> str:
-    """Dispatch by name (used by both the HTTP server and the Pyodide bridge)."""
+    """Dispatch by name (used by both the HTTP server and the Pyodide bridge); never raises."""
     try:
         func = _FUNCTIONS[name]
     except KeyError:
         return json.dumps({"ok": False, "error": f"Unknown function {name!r}"})
-    return func(*args)
+    try:
+        return func(*args)
+    except Exception as exc:
+        return json.dumps({"ok": False, "error": f"{name} failed: {exc}"})

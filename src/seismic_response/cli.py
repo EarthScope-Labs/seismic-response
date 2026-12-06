@@ -25,10 +25,9 @@ from datetime import datetime, timedelta, timezone
 from typing import List, Optional, Sequence, Tuple
 
 from . import __version__, parse_response
-from .errors import ResponseParseError, ResponseValueError, SeismicResponseError, UnsupportedFeatureError
+from .errors import ResponseParseError, ResponseValueError, SeismicResponseError
 from .evaluate import evaluate, generate_frequencies
-from .model import Channel
-from .output import describe, render
+from .output import OUTPUT_FORMATS, describe, render
 from .selection import _select, split_patterns
 
 # Exit codes follow evalresp's error enumeration
@@ -288,7 +287,7 @@ def parse_evalresp_args(argv: Sequence[str]) -> _Args:
                     raise _InputError(f"Could not match '{value}' for frequency spacing")
                 a.spacing = value.lower()
             elif name == "format":
-                if value.lower() not in ("ap", "fap", "cs"):
+                if value.lower() not in OUTPUT_FORMATS:
                     raise _InputError(f"Could not match '{value}' for file format")
                 a.format = value.lower()
             else:
@@ -299,10 +298,6 @@ def parse_evalresp_args(argv: Sequence[str]) -> _Args:
 
 
 # ------------------------------------------------------------------ file handling
-
-
-def _read_channels(data: bytes, origin: str, force_xml: bool) -> List[Channel]:
-    return parse_response(data, origin, fmt="stationxml" if force_xml else "auto")
 
 
 def _find_files(file_arg: Optional[str], sncls) -> List[str]:
@@ -371,29 +366,15 @@ def evalresp_main(argv: Optional[Sequence[str]] = None) -> int:
 
     try:
         return _run_evalresp(a)
-    except _InputError as exc:
-        log.error("%s", exc)
-        return EXIT_INPUT
-    except UnsupportedFeatureError as exc:
-        log.error("%s", exc)
-        return EXIT_INPUT
-    except ResponseParseError as exc:
-        log.error("%s", exc)
-        return EXIT_PARSE
-    except ResponseValueError as exc:
-        log.error("%s", exc)
-        return EXIT_VALIDATION
     except OSError as exc:
         log.error("%s", exc)
         return EXIT_IO
-    except (SeismicResponseError, ValueError) as exc:
+    except (_InputError, SeismicResponseError, ValueError) as exc:
         log.error("%s", exc)
-        return EXIT_INPUT
+        return _exit_code(exc)
 
 
 def _exit_code(exc: Exception) -> int:
-    if isinstance(exc, UnsupportedFeatureError):
-        return EXIT_INPUT
     if isinstance(exc, ResponseParseError):
         return EXIT_PARSE
     if isinstance(exc, ResponseValueError):
@@ -431,7 +412,7 @@ def _run_evalresp(a: _Args) -> int:
 
     stages = None
     if a.start_stage is not None:
-        # evalresp: a lone start stage selects just that stage
+        # evalresp: a lone start stage, or a stop stage of 0, selects just that stage
         stages = (a.start_stage, a.stop_stage if a.stop_stage else a.start_stage)
 
     results = []
@@ -439,7 +420,7 @@ def _run_evalresp(a: _Args) -> int:
     status = EXIT_OK
     for name, data in sources:
         try:
-            channels = _read_channels(data, os.path.basename(name), a.xml)
+            channels = parse_response(data, os.path.basename(name), fmt="stationxml" if a.xml else "auto")
         except SeismicResponseError as exc:
             log.error("%s", exc)
             status = status or _exit_code(exc)
