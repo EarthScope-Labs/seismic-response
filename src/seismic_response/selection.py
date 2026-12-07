@@ -45,10 +45,10 @@ def _glob(value: str, pattern: str) -> bool:
 
 
 def _location_pattern(p: str) -> str:
-    # evalresp: all '?' means any location, all blanks means the empty location
+    # evalresp: all '?' means any location, all blanks means the empty location; FDSN: '--' is empty
     if p and set(p) == {"?"}:
         return "*"
-    if p and p.strip() == "":
+    if (p and p.strip() == "") or p == "--":
         return ""
     return p
 
@@ -179,5 +179,6 @@ def select_channel(channels: Sequence[Channel], source_id: Optional[str] = None,
         raise ChannelNotFoundError("No channel matches the requested identifier and time")
     if len(found) > 1:
         names = ", ".join(c.source_id for c in found[:5])
-        raise AmbiguousChannelError(f"Selection is ambiguous: {len(found)} channels match ({names}...)")
+        more = ", ..." if len(found) > 5 else ""
+        raise AmbiguousChannelError(f"Selection is ambiguous: {len(found)} channels match ({names}{more})")
     return found[0]

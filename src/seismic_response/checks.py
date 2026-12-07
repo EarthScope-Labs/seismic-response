@@ -392,26 +392,21 @@ def check_file(
     (:data:`RESP_SKIPPED`, :data:`SACPZ_SKIPPED`) are skipped, as well as ``skip``.
     Raises :class:`~seismic_response.SeismicResponseError` for content that cannot be read.
     """
-    from . import parse_response
-    from .sacpz import looks_like_sacpz
-    from .stationxml import looks_like_stationxml
+    from . import _resolve_format, parse_response
 
     if isinstance(source, bytes):
         content = source
     else:
         content, origin = Path(source).read_bytes(), Path(source).name
-    channels = parse_response(content, origin=origin, fmt=fmt)
-    resolved = fmt.lower()
-    if resolved == "auto":
-        if looks_like_stationxml(content):
-            resolved = "stationxml"
-        elif looks_like_sacpz(content):
-            resolved = "sacpz"
-        else:
-            resolved = "resp"
-    skipped = set(skip)
-    if resolved in ("sacpz", "pz", "sac"):
-        skipped |= SACPZ_SKIPPED
-    elif resolved == "resp":
-        skipped |= RESP_SKIPPED
+    resolved = _resolve_format(content, fmt)
+    channels = parse_response(content, origin=origin, fmt=resolved)
+    skipped = set(skip) | {"sacpz": SACPZ_SKIPPED, "resp": RESP_SKIPPED}.get(resolved, frozenset())
     return [(ch, check_response(ch, skip=skipped)) for ch in channels]
+
+
+def _report_rows(
+    checked: Iterable[tuple[Channel, list[Finding]]], ignore_warnings: bool = False
+) -> list[tuple[Channel, Finding]]:
+    """The findings of :func:`check_file` paired with their channels, sorted by rule then message."""
+    rows = [(ch, f) for ch, findings in checked for f in findings if not (ignore_warnings and f.severity == WARNING)]
+    return sorted(rows, key=lambda row: (row[1].rule, row[1].message))

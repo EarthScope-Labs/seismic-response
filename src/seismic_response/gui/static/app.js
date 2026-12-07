@@ -905,7 +905,7 @@ function drawBode() {
   const mainLo = minOf(ampAll), mainHi = maxOf(ampAll);
   if (Math.log10(hi / lo) > 18) { lo = mainLo / 1e3; hi = mainHi * 1e3; }
   let ylo = Math.floor(Math.log10(lo)), yhi = Math.ceil(Math.log10(hi));
-  if (yhi - ylo < 1) { ylo -= 0; yhi = ylo + 1; }
+  if (yhi - ylo < 1) yhi = ylo + 1;
   const ay = (v) => M.t + (1 - (Math.log10(v) - ylo) / (yhi - ylo)) * AMP_H;
 
   // ----- phase axis (linear)
@@ -996,7 +996,7 @@ function drawBode() {
         [nyquist, nyquist ? `nyquist: ${fmtNum(nyquist)} Hz` : null],
       ];
       for (const [v, text] of vlines) {
-        if (!(v > 0) || (xlog && v <= 0) || tx(v) < xlo || tx(v) > xhi) continue;
+        if (!(v > 0) || tx(v) < xlo || tx(v) > xhi) continue;
         const x = fx(v);
         for (const [g, y0, h] of [[gA, M.t, AMP_H], [gP, phTop, PH_H]]) {
           line(g, { x1: x, x2: x, y1: y0, y2: y0 + h });

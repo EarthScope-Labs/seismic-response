@@ -82,7 +82,9 @@ def _text(elem: Optional[ET.Element], name: Optional[str] = None, default: Optio
 
 
 def _float(elem: Optional[ET.Element], name: Optional[str] = None, default: Optional[float] = None) -> float:
-    text = _text(elem, name, None if default is None else repr(default))
+    text = _text(elem, name, None if default is None else "")
+    if not text:
+        return default
     try:
         return float(text)
     except ValueError:

@@ -128,7 +128,7 @@ class ResponseResult:
 
     @property
     def amplitudes(self) -> List[float]:
-        return [math.hypot(v.real, v.imag) for v in self.values]
+        return [abs(v) for v in self.values]
 
     def phases(self, unwrap: bool = False) -> List[float]:
         """Phase in degrees; ``unwrap=True`` removes 360 degree jumps as evalresp does."""
@@ -267,7 +267,7 @@ class _Options:
         self.exclude = frozenset(int(x) for x in exclude) if exclude else frozenset()
 
     def selects(self, seq: int) -> bool:
-        """Whether a stage takes part in the calculation (stage 0 never contributes)."""
+        """Whether a stage is in the requested range (stage 0 always is, unless a range or exclusion leaves it out)."""
         if seq in self.exclude:
             return False
         if self.start is None and self.stop is None:
@@ -616,8 +616,8 @@ def _filter_response(ws: _WStage, freq: float, index: int, opts: _Options) -> Op
 
 
 def _warn_above_nyquist(work: _Work, st: _WStage, freq: float, ident: str) -> None:
-    if st.deci is not None and st.sint > 0.0 and freq > 0.5 / st.sint:
-        nyquist = 0.5 / st.sint
+    nyquist = 0.5 / st.sint if st.deci is not None and st.sint > 0.0 else math.inf
+    if freq > nyquist:
         _warn(
             work,
             f"{ident}: Stage {st.seq} is normalized at {freq:g} Hz, above its Nyquist frequency of {nyquist:g} Hz",
@@ -970,7 +970,7 @@ def evaluate(
     _normalize(work, opts, ident)
 
     selected = [s for s in work.stages if opts.selects(s.seq)]
-    if not selected:
+    if not any(s.seq or s.filter is not None for s in selected):
         raise ResponseValueError(f"{ident}: no matching stages found for requested stage range")
 
     freqs = list(frequencies)
@@ -996,6 +996,8 @@ def evaluate(
 
     first_units_class = work.first_units_class
     total_sens = work.sensit if use_total_sensitivity else work.calc_sensit
+    if use_total_sensitivity and work.sensit == 0.0:
+        _warn(work, f"{ident}: no reported sensitivity (stage 0) to use as the total sensitivity; the response is zero")
 
     values: List[complex] = []
     stage_values: Optional[Dict[int, List[complex]]] = {s.seq: [] for s in selected if s.seq} if per_stage else None

@@ -29,6 +29,11 @@ CHANNELS = [
 ]
 
 
+def test_dashes_select_the_empty_location():
+    found = sr.select_channels(CHANNELS, location="--")
+    assert [c.station for c in found] == ["NONET"]
+
+
 def names(found):
     return sorted((c.station, c.location, c.start_time.year) for c in found)
 

@@ -501,7 +501,7 @@ def _cmd_check(args: argparse.Namespace) -> int:
     """Rows as stationxml-validator writes them, sorted by rule and message, or ``PASSED``, per file."""
     import fnmatch
 
-    from .checks import WARNING, check_file
+    from .checks import _report_rows, check_file
     from .timeutil import format_report_time
 
     status = EXIT_OK
@@ -512,20 +512,18 @@ def _cmd_check(args: argparse.Namespace) -> int:
             print(f"seismic-response check: {path}: {exc}", file=sys.stderr)
             status = 1
             continue
-        rows = []
-        for ch, findings in checked:
-            if args.channel and not any(
-                fnmatch.fnmatchcase(ch.nslc, p) or fnmatch.fnmatchcase(ch.source_id, p) for p in args.channel
-            ):
-                continue
-            for f in findings:
-                if args.ignore_warnings and f.severity == WARNING:
-                    continue
-                start, end = (format_report_time(t) for t in (ch.start_time, ch.end_time))
-                fields = [f.rule, f.severity.title(), ch.network, ch.station, ch.channel, ch.location, start, end]
-                rows.append((f.rule, f.message, ",".join(map(str, fields + [f.message]))))
+        if args.channel:
+            checked = [
+                (ch, findings)
+                for ch, findings in checked
+                if any(fnmatch.fnmatchcase(ch.nslc, p) or fnmatch.fnmatchcase(ch.source_id, p) for p in args.channel)
+            ]
+        rows = _report_rows(checked, args.ignore_warnings)
+        for ch, f in rows:
+            start, end = (format_report_time(t) for t in (ch.start_time, ch.end_time))
+            codes = f"{ch.network},{ch.station},{ch.channel},{ch.location}"
+            sys.stdout.write(f"{f.rule},{f.severity.title()},{codes},{start},{end},{f.message}\n")
         if rows:
-            sys.stdout.writelines(f"{row}\n" for *_, row in sorted(rows, key=lambda r: r[:2]))
             sys.stdout.write("\n")
         else:
             sys.stdout.write("PASSED\n\n")

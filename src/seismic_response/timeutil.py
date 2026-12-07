@@ -8,7 +8,7 @@ from typing import Optional
 
 from .errors import ResponseParseError
 
-__all__ = ["parse_iso_time", "format_iso_time", "ensure_utc", "now_utc"]
+__all__ = ["parse_iso_time", "format_iso_time", "format_report_time", "ensure_utc", "now_utc"]
 
 _ISO_RE = re.compile(
     r"^\s*(\d{4})-(\d{2})-(\d{2})"

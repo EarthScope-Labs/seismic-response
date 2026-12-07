@@ -144,7 +144,7 @@ def parse_resp(text: str, origin: str = "") -> List[Channel]:
     for line_no, raw in enumerate(text.splitlines(), start=1):
         if not raw or raw[0] == "#":
             continue
-        m = _LINE_RE.match(raw.replace("\t", " ").rstrip("\r"))
+        m = _LINE_RE.match(raw.replace("\t", " "))
         if not m:
             continue
         blkt, fld, content = int(m.group(1)), int(m.group(2)), m.group(4)

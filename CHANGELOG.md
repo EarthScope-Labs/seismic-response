@@ -37,6 +37,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Return an error from the GUI API for every failed call
 - Match `[` and `]` literally in the GUI channel filter
 - Redraw the GUI plot when display options change
+- Raise an error instead of returning a flat response when only the stage-0 sensitivity is selected
+- Warn when the total sensitivity is requested but the response has none
+- Match the empty location code when selecting with `--`
 
 ## [0.2.0] - 2026-11-18
 

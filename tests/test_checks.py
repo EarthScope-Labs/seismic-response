@@ -357,8 +357,9 @@ CONSTANT 1.0e9
 
 def test_sacpz_gain_frequency_is_not_checked():
     # The reader normalizes SAC PZ at 1 Hz, below this 4.5 Hz geophone's passband.
-    [(_, findings)] = check_file(SAC_PZ_GEOPHONE.encode())
-    assert findings == []
+    for fmt in ("auto", "sacpz", "PZ"):
+        [(_, findings)] = check_file(SAC_PZ_GEOPHONE.encode(), fmt=fmt)
+        assert findings == []
     [geophone] = parse_response(SAC_PZ_GEOPHONE)
     assert 433 in rule_ids(geophone)
 

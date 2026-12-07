@@ -16,7 +16,7 @@ import re
 from typing import Any, Dict, List, Optional, Tuple, Union
 
 from . import __version__, _validation, parse_response
-from .checks import WARNING, check_file
+from .checks import _report_rows, check_file
 from .errors import ChannelNotFoundError, ResponseValueError, SeismicResponseError
 from .evaluate import evaluate, generate_frequencies, phase_degrees
 from .model import Channel
@@ -375,28 +375,21 @@ def _check_load(
         return json.dumps({"ok": False, "schema": False, "error": str(exc)})
     except Exception as exc:  # malformed input must never break the UI
         return json.dumps({"ok": False, "schema": False, "error": f"Could not read {name!r}: {exc}"})
-    violations = []
-    networks: List[str] = []
-    for ch, findings in checked:
-        if ch.network not in networks:
-            networks.append(ch.network)
-        for f in findings:
-            if ignore_warnings and f.severity == WARNING:
-                continue
-            violations.append(
-                {
-                    "rule": f.rule,
-                    "severity": f.severity.title(),
-                    "network": ch.network,
-                    "station": ch.station,
-                    "location": ch.location,
-                    "channel": ch.channel,
-                    "start": format_report_time(ch.start_time) or None,
-                    "end": format_report_time(ch.end_time) or None,
-                    "message": f.message,
-                }
-            )
-    violations.sort(key=lambda v: (v["rule"], v["message"]))
+    networks = list(dict.fromkeys(ch.network for ch, _ in checked))
+    violations = [
+        {
+            "rule": f.rule,
+            "severity": f.severity.title(),
+            "network": ch.network,
+            "station": ch.station,
+            "location": ch.location,
+            "channel": ch.channel,
+            "start": format_report_time(ch.start_time) or None,
+            "end": format_report_time(ch.end_time) or None,
+            "message": f.message,
+        }
+        for ch, f in _report_rows(checked, ignore_warnings)
+    ]
     errors = sum(1 for v in violations if v["severity"] == "Error")
     return json.dumps(
         {

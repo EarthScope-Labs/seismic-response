@@ -105,22 +105,37 @@ def parse_response(content: Union[str, bytes], origin: str = "", fmt: str = "aut
     ``fmt`` is ``"auto"`` (detect), ``"stationxml"``, ``"sacpz"`` or ``"resp"``.  Like
     evalresp, anything that is neither StationXML nor SAC PZ is treated as RESP.
     """
+    fmt = _resolve_format(content, fmt)
+    if fmt == "stationxml":
+        return parse_stationxml(content, origin)
+    if fmt == "sacpz":
+        return parse_sacpz(content, origin)
+    text = content.decode("utf-8", errors="replace") if isinstance(content, bytes) else content
+    return parse_resp(text, origin)
+
+
+_FORMAT_NAMES = {
+    "stationxml": "stationxml",
+    "xml": "stationxml",
+    "sxml": "stationxml",
+    "sacpz": "sacpz",
+    "pz": "sacpz",
+    "sac": "sacpz",
+    "resp": "resp",
+}
+
+
+def _resolve_format(content: Union[str, bytes], fmt: str = "auto") -> str:
+    """``"stationxml"``, ``"sacpz"`` or ``"resp"`` for a format name or alias, detected for ``"auto"``."""
     fmt = fmt.lower()
     if fmt == "auto":
         if looks_like_stationxml(content):
-            fmt = "stationxml"
-        elif looks_like_sacpz(content):
-            fmt = "sacpz"
-        else:
-            fmt = "resp"
-    if fmt in ("stationxml", "xml", "sxml"):
-        return parse_stationxml(content, origin)
-    if fmt in ("sacpz", "pz", "sac"):
-        return parse_sacpz(content, origin)
-    if fmt == "resp":
-        text = content.decode("utf-8", errors="replace") if isinstance(content, bytes) else content
-        return parse_resp(text, origin)
-    raise ResponseValueError(f"Unknown response format {fmt!r}")
+            return "stationxml"
+        return "sacpz" if looks_like_sacpz(content) else "resp"
+    try:
+        return _FORMAT_NAMES[fmt]
+    except KeyError:
+        raise ResponseValueError(f"Unknown response format {fmt!r}") from None
 
 
 def read_response(path: Union[str, Path], fmt: str = "auto") -> List[Channel]:

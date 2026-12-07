@@ -221,6 +221,14 @@ def test_total_sensitivity_option_uses_the_reported_value(anmo):
     b = chan0.evaluate([1.0], unit="def", use_total_sensitivity=True)
     ratio = abs(b.values[0]) / abs(a.values[0])
     assert ratio == pytest.approx(864730000.0 / a.info.calculated_sensitivity)
+    assert not b.info.warnings
+
+
+def test_total_sensitivity_without_stage_zero_warns():
+    digitizer = Stage(2, VOLTS, COUNTS, gain=Gain(1000.0, 0.0))
+    res = chan(lowpass(gain=5.0), digitizer).evaluate([1.0], use_total_sensitivity=True)
+    assert res.values == [0j]
+    assert any("no reported sensitivity" in w for w in res.info.warnings)
 
 
 def test_input_not_modified_by_evaluation(anmo):
@@ -279,6 +287,15 @@ def test_stage_selection(anmo):
     )
     with pytest.raises(sr.ResponseValueError, match="no matching stages"):
         c.evaluate([1.0], stages=(20, 30))
+
+
+def test_stage_zero_alone_is_no_response(anmo):
+    c = anmo[0]
+    numbered = [s.sequence for s in c.stages if s.sequence]
+    with pytest.raises(sr.ResponseValueError, match="no matching stages"):
+        c.evaluate([1.0], stages=(0, 0))
+    with pytest.raises(sr.ResponseValueError, match="no matching stages"):
+        c.evaluate([1.0], exclude_stages=numbered)
 
 
 def test_per_stage_values_multiply_to_the_total(anmo):
