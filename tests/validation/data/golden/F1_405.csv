@@ -1,5 +1,0 @@
-405,Error,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Response includes only ResponseList
-412,Error,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Product of stage gains 1.0 must equal total gain 244648.0
-420,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Response does not include decimation
-421,Warning,XX,TPASS,BDF,00,2018-08-06T00:00:00,2500-12-31T23:59:59,Decimation cannot be null
-

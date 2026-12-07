@@ -11,8 +11,9 @@ complex frequency response with results that match the C ``evalresp`` program::
     result = chan.evaluate(freqs, unit="vel")
     print(result.amplitudes[0], result.phases(unwrap=True)[0])
 
-Response evaluation is pure Python, so it also runs under Pyodide; StationXML validation
-(:func:`validate_stationxml`) needs lxml.
+Response evaluation and the numerical response checks (:func:`check_response`) are pure
+Python, so they also run under Pyodide.  StationXML validation (:func:`validate_stationxml`)
+needs the stationxml-validator package: ``pip install 'seismic-response[validation]'``.
 """
 
 __version__ = "0.2.0"
@@ -20,6 +21,7 @@ __version__ = "0.2.0"
 from pathlib import Path
 from typing import Any, Iterable, List, Union
 
+from .checks import Finding, check_response
 from .errors import (
     AmbiguousChannelError,
     ChannelNotFoundError,
@@ -65,6 +67,8 @@ __all__ = [
     "select_channels",
     "phase_degrees",
     "validate_stationxml",
+    "check_response",
+    "Finding",
     "parse_resp",
     "parse_stationxml",
     "parse_sacpz",
@@ -128,11 +132,13 @@ def read_response(path: Union[str, Path], fmt: str = "auto") -> List[Channel]:
 def validate_stationxml(
     source: Any, *, ignore_warnings: bool = False, ignore_rules: Iterable[int] = ()
 ) -> "dict[int, list]":
-    """Validate StationXML against the FDSN schema and metadata rules; see :func:`seismic_response.validation.validate`.
+    """Validate StationXML against the FDSN schema and metadata rules; see :func:`stationxml_validator.validate`.
 
     Returns a mapping of rule id to the violations that rule found; an empty mapping
-    means the document passed.
+    means the document passed.  Needs the stationxml-validator package
+    (``pip install 'seismic-response[validation]'``); raises :class:`SeismicResponseError`
+    without it.
     """
-    from .validation import validate
+    from ._validation import load
 
-    return validate(source, ignore_warnings=ignore_warnings, ignore_rules=ignore_rules)
+    return load().validate(source, ignore_warnings=ignore_warnings, ignore_rules=ignore_rules)

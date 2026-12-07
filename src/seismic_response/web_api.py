@@ -3,9 +3,9 @@
 Every function takes and returns plain strings/JSON so that the identical code can
 be driven either from JavaScript through Pyodide (the browser runs this Python
 via WebAssembly) or over HTTP by the local GUI server.  The module keeps loaded
-responses in a process-wide session store.  Only :func:`validate` needs lxml, which it
-imports on first use, also for RESP and SAC PZ; under Pyodide the page loads the lxml
-package before calling it.
+responses in a process-wide session store.  :func:`validate` uses the stationxml-validator
+package when it is installed, which needs lxml; under Pyodide the page loads the lxml package
+before calling it.  Without it, :func:`validate` runs the numerical response checks.
 """
 
 from __future__ import annotations
@@ -15,14 +15,15 @@ import math
 import re
 from typing import Any, Dict, List, Optional, Tuple, Union
 
-from . import __version__, parse_response
+from . import __version__, _validation, parse_response
+from .checks import WARNING, check_file
 from .errors import ChannelNotFoundError, ResponseValueError, SeismicResponseError
 from .evaluate import evaluate, generate_frequencies, phase_degrees
 from .model import Channel
 from .output import render
 from .selection import select_channels
 from .stationxml import looks_like_stationxml
-from .timeutil import format_iso_time, parse_iso_time
+from .timeutil import format_iso_time, format_report_time, parse_iso_time
 
 __all__ = [
     "load",
@@ -82,8 +83,8 @@ def _channel_json(index: int, c: Channel) -> Dict[str, Any]:
 
 
 def version() -> str:
-    """Package version."""
-    return json.dumps({"version": __version__})
+    """Package version, and whether StationXML validation is available."""
+    return json.dumps({"version": __version__, "validation": _validation.available()})
 
 
 def clear() -> str:
@@ -279,7 +280,7 @@ def _xml_bytes(content: Union[str, bytes]) -> bytes:
 
 
 def _violation_json(violation) -> Dict[str, Any]:
-    from .validation.output import row
+    from stationxml_validator.output import row
 
     rule, severity, network, station, channel, location, start, end, message = row(violation)
     return {
@@ -299,12 +300,16 @@ def validate(load: int, options: str = "{}") -> str:
     """Validate a load: StationXML against the FDSN schema and the rules, RESP or SAC PZ against the response rules.
 
     ``options`` is a JSON object with optional ``ignore_warnings`` (bool) and
-    ``ignore_rules`` (list of rule ids).  Returns ``{"ok": true, "load", "name",
+    ``ignore_rules`` (list of rule ids).  Returns ``{"ok": true, "scope", "load", "name",
     "passed", "errors", "warnings", "networks", "violations": [...]}``, with violations
     in the order the command line prints them; ``passed`` means no violation was found.
     Temporary networks are not looked up, so their year is ``unknown``.  A document that
     cannot be read gives ``{"ok": false, "schema": bool, "error": "..."}``, with
     ``schema`` true when it is malformed or does not conform to the schema.
+
+    ``scope`` is ``"validation"`` with the stationxml-validator package.  Without it,
+    ``scope`` is ``"response"``: only the numerical response checks (rules 430-437) run,
+    ``schema`` is always false, and ``networks`` lists the network codes of the channels.
     """
     try:
         opts = json.loads(options) if isinstance(options, str) else options
@@ -318,8 +323,14 @@ def validate(load: int, options: str = "{}") -> str:
     if load_id not in _sources:
         return json.dumps({"ok": False, "schema": False, "error": "No such load"})
     name, content, stationxml = _sources[load_id]
+    if not _validation.available():
+        return _check_load(load_id, name, content, ignore_warnings, ignore_rules)
 
-    from .validation import (
+    try:
+        validator = _validation.load()
+    except SeismicResponseError as exc:
+        return json.dumps({"ok": False, "schema": False, "error": str(exc)})
+    from stationxml_validator import (
         SchemaValidationError,
         StationXMLError,
         Validator,
@@ -327,7 +338,6 @@ def validate(load: int, options: str = "{}") -> str:
         read_document,
         read_response_document,
     )
-    from .validation.engine import sorted_violations
 
     try:
         if stationxml:
@@ -338,11 +348,12 @@ def validate(load: int, options: str = "{}") -> str:
         return json.dumps({"ok": False, "schema": True, "error": str(exc)})
     except StationXMLError as exc:
         return json.dumps({"ok": False, "schema": False, "error": str(exc)})
-    violations = sorted_violations(Validator(ignore_warnings, ignore_rules).validate(document))
+    violations = validator.engine.sorted_violations(Validator(ignore_warnings, ignore_rules).validate(document))
     errors = sum(1 for v in violations if v.is_error)
     return json.dumps(
         {
             "ok": True,
+            "scope": "validation",
             "load": load_id,
             "name": name,
             "passed": not violations,
@@ -350,6 +361,55 @@ def validate(load: int, options: str = "{}") -> str:
             "warnings": len(violations) - errors,
             "networks": network_labels(document),
             "violations": [_violation_json(v) for v in violations],
+        }
+    )
+
+
+def _check_load(
+    load_id: int, name: str, content: Union[str, bytes], ignore_warnings: bool, ignore_rules: List[int]
+) -> str:
+    """:func:`validate` of a load with the numerical response checks only."""
+    data = content.encode("utf-8") if isinstance(content, str) else content
+    try:
+        checked = check_file(data, origin=name, skip=ignore_rules)
+    except SeismicResponseError as exc:
+        return json.dumps({"ok": False, "schema": False, "error": str(exc)})
+    except Exception as exc:  # malformed input must never break the UI
+        return json.dumps({"ok": False, "schema": False, "error": f"Could not read {name!r}: {exc}"})
+    violations = []
+    networks: List[str] = []
+    for ch, findings in checked:
+        if ch.network not in networks:
+            networks.append(ch.network)
+        for f in findings:
+            if ignore_warnings and f.severity == WARNING:
+                continue
+            violations.append(
+                {
+                    "rule": f.rule,
+                    "severity": f.severity.title(),
+                    "network": ch.network,
+                    "station": ch.station,
+                    "location": ch.location,
+                    "channel": ch.channel,
+                    "start": format_report_time(ch.start_time) or None,
+                    "end": format_report_time(ch.end_time) or None,
+                    "message": f.message,
+                }
+            )
+    violations.sort(key=lambda v: (v["rule"], v["message"]))
+    errors = sum(1 for v in violations if v["severity"] == "Error")
+    return json.dumps(
+        {
+            "ok": True,
+            "scope": "response",
+            "load": load_id,
+            "name": name,
+            "passed": not violations,
+            "errors": errors,
+            "warnings": len(violations) - errors,
+            "networks": networks,
+            "violations": violations,
         }
     )
 

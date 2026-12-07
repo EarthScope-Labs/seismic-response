@@ -60,3 +60,10 @@ def ensure_utc(t: datetime) -> datetime:
     if t.tzinfo is None:
         return t.replace(tzinfo=timezone.utc)
     return t.astimezone(timezone.utc)
+
+
+def format_report_time(t: Optional[datetime]) -> str:
+    """``yyyy-MM-ddTHH:mm:ss`` in UTC, as stationxml-validator reports dates, or ``""``."""
+    if t is None:
+        return ""
+    return f"{t.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%S}"

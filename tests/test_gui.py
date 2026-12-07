@@ -11,7 +11,7 @@ import zipfile
 import pytest
 from conftest import DATA
 
-from seismic_response import web_api
+from seismic_response import _validation, web_api
 from seismic_response.gui import server
 
 ANMO = (DATA / "real" / "RESP.IU.ANMO.00.BHZ").read_bytes()
@@ -137,20 +137,27 @@ def test_export_text_formats():
 
 # ------------------------------------------------------------------ validation
 
-VALIDATION = DATA.parent / "validation" / "data"
+VALIDATION = DATA / "validation"
 NOT_SCHEMA_VALID = (
     b'<?xml version="1.0" encoding="UTF-8"?>\n'
     b'<FDSNStationXML xmlns="http://www.fdsn.org/xml/station/1" schemaVersion="1.1">'
     b"<Source>test</Source></FDSNStationXML>"
 )
+needs_validator = pytest.mark.skipif(not _validation.available(), reason="stationxml-validator is not installed")
 
 
+@pytest.fixture
+def without_validator(monkeypatch):
+    monkeypatch.setitem(sys.modules, "stationxml_validator", None)
+
+
+@needs_validator
 def test_validate_reports_violations_in_command_line_order():
     load = json.loads(web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes()))["load"]
     text = web_api.validate(load)
     json.loads(text, parse_constant=lambda c: pytest.fail(f"non-JSON constant {c}"))
     res = json.loads(text)
-    assert res["ok"] and res["load"] == load and res["name"] == "F1_220.xml"
+    assert res["ok"] and res["scope"] == "validation" and res["load"] == load and res["name"] == "F1_220.xml"
     assert res["passed"] is False and res["errors"] == 0 and res["warnings"] == len(res["violations"]) == 21
     first = res["violations"][0]
     assert set(first) == {"rule", "severity", "network", "station", "location", "channel", "start", "end", "message"}
@@ -161,6 +168,7 @@ def test_validate_reports_violations_in_command_line_order():
     assert res["networks"] == ["XX:XXunknown"]  # temporary networks are not looked up
 
 
+@needs_validator
 def test_validate_options():
     web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes())
     assert json.loads(web_api.validate(0, json.dumps({"ignore_warnings": True})))["passed"] is True
@@ -168,6 +176,7 @@ def test_validate_options():
     assert {v["rule"] for v in res["violations"]} == {222}
 
 
+@needs_validator
 def test_validate_passed_document_from_decoded_text():
     # The page hands over decoded text; the document declares ISO-8859-1.
     text = (DATA / "real" / "station-3.xml").read_text("latin-1")
@@ -177,6 +186,7 @@ def test_validate_passed_document_from_decoded_text():
     assert res["ok"] and res["passed"] and res["networks"] == ["ZH:ZHunknown"]
 
 
+@needs_validator
 def test_validate_schema_error():
     # The response parser rejects the document, but it is kept for validation.
     loaded = json.loads(web_api.load("bad.xml", NOT_SCHEMA_VALID))
@@ -188,6 +198,7 @@ def test_validate_schema_error():
     assert res["ok"] is False and res["schema"] is True and res["error"].startswith("line ")
 
 
+@needs_validator
 def test_validate_resp_and_sacpz_against_the_response_rules():
     web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
     res = json.loads(web_api.validate(0))
@@ -200,6 +211,52 @@ def test_validate_resp_and_sacpz_against_the_response_rules():
     ]
     web_api.load("PFO.pz", (DATA / "synthetic" / "sacpz_II_PFO_BHZ.pz").read_text())
     assert json.loads(web_api.validate(2))["passed"]
+
+
+def test_validate_runs_response_checks_without_validator(without_validator):
+    assert json.loads(web_api.version())["validation"] is False
+    web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
+    res = json.loads(web_api.validate(0))
+    assert res["ok"] and res["scope"] == "response" and res["passed"] and res["networks"] == ["IU"]
+    web_api.load("pz_hz_fir_odd.resp", (DATA / "synthetic" / "pz_hz_fir_odd.resp").read_text())
+    res = json.loads(web_api.validate(1))
+    assert res["errors"] == 0 and res["warnings"] == 2
+    first = res["violations"][0]
+    assert first == {
+        "rule": 431,
+        "severity": "Warning",
+        "network": "SY",
+        "station": "SYN1",
+        "location": "00",
+        "channel": "BHZ",
+        "start": "2000-01-01T00:00:00",
+        "end": None,
+        "message": "[stage 01] NormalizationFactor 2.5 gives a gain of 2.5 at 1 Hz, not 1",
+    }
+    assert json.loads(web_api.validate(1, json.dumps({"ignore_warnings": True})))["passed"]
+    assert [v["rule"] for v in json.loads(web_api.validate(1, json.dumps({"ignore_rules": [431]})))["violations"]] == [
+        432
+    ]
+    web_api.load("PFO.pz", (DATA / "synthetic" / "sacpz_II_PFO_BHZ.pz").read_text())
+    assert json.loads(web_api.validate(2))["passed"]
+    web_api.load("F1_220.xml", (VALIDATION / "F1_220.xml").read_bytes())
+    res = json.loads(web_api.validate(3))
+    assert res["ok"] and res["passed"] and res["networks"] == ["XX"]
+
+
+def test_response_checks_of_unreadable_stationxml(without_validator):
+    web_api.load("bad.xml", NOT_SCHEMA_VALID)
+    res = json.loads(web_api.validate(0))
+    assert res["ok"] is False and res["schema"] is False and res["error"]
+
+
+def test_validation_hooks_give_the_install_hint(without_validator, capsys):
+    from seismic_response import SeismicResponseError, cli, validate_stationxml
+
+    with pytest.raises(SeismicResponseError, match=r"pip install 'seismic-response\[validation\]'"):
+        validate_stationxml(DATA / "real" / "station-3.xml")
+    assert cli.main(["validate", str(DATA / "real" / "station-3.xml")]) == 1
+    assert "seismic-response[validation]" in capsys.readouterr().err
 
 
 def test_validate_rejects_bad_requests():
@@ -312,13 +369,22 @@ def test_server_refuses_to_bind_to_public_interfaces(capsys):
     assert "loopback" in capsys.readouterr().err
 
 
-def test_package_zip_for_pyodide_is_sources_and_schemas_without_gui():
+def test_package_zip_for_pyodide_is_sources_without_gui():
     names = zipfile.ZipFile(io.BytesIO(server.package_zip())).namelist()
     assert "seismic_response/__init__.py" in names and "seismic_response/web_api.py" in names
-    assert "seismic_response/validation/cli.py" in names
-    assert "seismic_response/validation/resources/station.1.1.xsd" in names
+    assert "seismic_response/checks.py" in names
     assert not any("/gui/" in n for n in names)
     assert all(n.endswith((".py", ".xsd")) for n in names)
+    bundled = "stationxml_validator/resources/station.1.1.xsd" in names
+    assert bundled == _validation.available()
+    if bundled:
+        assert "stationxml_validator/cli.py" in names
+
+
+def test_package_zip_without_validator(monkeypatch):
+    monkeypatch.setattr(server, "_validator_dir", lambda: None)
+    names = zipfile.ZipFile(io.BytesIO(server.package_zip())).namelist()
+    assert names and not any(n.startswith("stationxml_validator/") for n in names)
 
 
 def test_static_build(tmp_path):

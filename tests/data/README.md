@@ -9,6 +9,8 @@
   types and code paths that the real data does not (Hz poles/zeros, Z-transform
   poles/zeros, IIR coefficients, odd-symmetric and continued FIR, gain renormalization,
   displacement/acceleration/nm input units, single-stage and gain-only stages).
+* `validation/` — StationXML files from the stationxml-validator test data: `pass.xml`, which passes
+  validation, and `F1_220.xml`, which gives rule 222 and 402 warnings.
 * `golden/golden.json` — reference results computed by the C `evalresp` program for every
   fixture channel and a matrix of options (see `tools/make_golden.py`).  The test-suite
   checks this package against these numbers, so the C program is not required to run tests.

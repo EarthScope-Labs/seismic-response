@@ -115,6 +115,8 @@
         <button type="button" id="valCsv" title="Download the violations as CSV, as stationxml-validator prints them">CSV</button>
         <button type="button" id="valClose" aria-label="Close validation results">×</button>
       </div>
+      <p id="valNote" class="hint" hidden>Only the numerical response checks (rules 430-437) were run. Full StationXML
+        validation needs <code>pip install 'seismic-response[validation]'</code>.</p>
       <p id="valSummary" class="msg" role="status"></p>
       <div class="tablewrap"><table id="valTable" hidden>
         <thead><tr><th>Rule</th><th>Type</th><th>Net</th><th>Station</th><th>Loc</th><th>Channel</th><th>Epoch (UTC)</th><th>Message</th></tr></thead>

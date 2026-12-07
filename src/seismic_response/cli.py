@@ -8,7 +8,8 @@
 
     seismic-response evalresp ...   # same as pyevalresp
     seismic-response info FILE      # list channels and stages in a response file
-    seismic-response validate ...   # same as stationxml-validator (StationXML, RESP, SAC PZ)
+    seismic-response check FILE...  # numerical response checks (rules 430-437)
+    seismic-response validate ...   # same as stationxml-validator (needs the validation extra)
     seismic-response gui            # open the interactive plotting GUI
 """
 
@@ -489,6 +490,48 @@ def _cmd_info(args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+def _rule_list(text: str) -> List[int]:
+    try:
+        return [int(part) for part in text.replace(",", " ").split()]
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"invalid rule list {text!r}") from None
+
+
+def _cmd_check(args: argparse.Namespace) -> int:
+    """Rows as stationxml-validator writes them, sorted by rule and message, or ``PASSED``, per file."""
+    import fnmatch
+
+    from .checks import WARNING, check_file
+    from .timeutil import format_report_time
+
+    status = EXIT_OK
+    for path in args.files:
+        try:
+            checked = check_file(path, skip=args.ignore_rules)
+        except (OSError, SeismicResponseError) as exc:
+            print(f"seismic-response check: {path}: {exc}", file=sys.stderr)
+            status = 1
+            continue
+        rows = []
+        for ch, findings in checked:
+            if args.channel and not any(
+                fnmatch.fnmatchcase(ch.nslc, p) or fnmatch.fnmatchcase(ch.source_id, p) for p in args.channel
+            ):
+                continue
+            for f in findings:
+                if args.ignore_warnings and f.severity == WARNING:
+                    continue
+                start, end = (format_report_time(t) for t in (ch.start_time, ch.end_time))
+                fields = [f.rule, f.severity.title(), ch.network, ch.station, ch.channel, ch.location, start, end]
+                rows.append((f.rule, f.message, ",".join(map(str, fields + [f.message]))))
+        if rows:
+            sys.stdout.writelines(f"{row}\n" for *_, row in sorted(rows, key=lambda r: r[:2]))
+            sys.stdout.write("\n")
+        else:
+            sys.stdout.write("PASSED\n\n")
+    return status
+
+
 def _cmd_gui(args: argparse.Namespace) -> int:
     from .gui.server import serve
 
@@ -504,9 +547,14 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     if argv and argv[0] == "evalresp":
         return evalresp_main(argv[1:])
     if argv and argv[0] == "validate":
-        from .validation.cli import main as validate_main
+        from ._validation import load
 
-        return validate_main(argv[1:])
+        try:
+            validator = load()
+        except SeismicResponseError as exc:
+            print(f"seismic-response validate: {exc}", file=sys.stderr)
+            return 1
+        return validator.cli.main(argv[1:])
 
     parser = argparse.ArgumentParser(
         prog="seismic-response",
@@ -524,7 +572,19 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     p_info.add_argument("-s", "--stages", action="store_true", help="also list each stage")
     p_info.set_defaults(func=_cmd_info)
 
-    sub.add_parser("validate", help="validate StationXML, RESP or SAC PZ (see stationxml-validator -h)")
+    p_check = sub.add_parser("check", help="check response values numerically (rules 430-437)")
+    p_check.add_argument("files", nargs="+", metavar="FILE", help="StationXML, RESP or SAC PZ file")
+    p_check.add_argument(
+        "-c", "--channel", action="append", help="only channels whose NSLC or Source ID matches this glob (repeatable)"
+    )
+    p_check.add_argument("--ignore-warnings", action="store_true", help="report errors only")
+    p_check.add_argument("--ignore-rules", type=_rule_list, default=[], help="comma separated rule IDs to skip")
+    p_check.set_defaults(func=_cmd_check)
+
+    sub.add_parser(
+        "validate",
+        help="validate StationXML, RESP or SAC PZ (see stationxml-validator -h; needs seismic-response[validation])",
+    )
 
     p_gui = sub.add_parser("gui", help="launch the interactive response plotting GUI")
     p_gui.add_argument("files", nargs="*", help="response files to load at startup")

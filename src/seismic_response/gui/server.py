@@ -10,6 +10,7 @@ found it loads Pyodide and runs this package inside the browser
 
 from __future__ import annotations
 
+import importlib.util
 import io
 import json
 import shutil
@@ -39,15 +40,33 @@ _CONTENT_TYPES = {
 _MAX_BODY = 64 * 1024 * 1024  # largest accepted upload (StationXML files can be big)
 
 
+def _validator_dir() -> Optional[Path]:
+    """Directory of the installed stationxml_validator package, without importing it."""
+    try:
+        spec = importlib.util.find_spec("stationxml_validator")
+    except (ImportError, ValueError):
+        return None
+    if spec is None or not spec.submodule_search_locations:
+        return None
+    return Path(next(iter(spec.submodule_search_locations)))
+
+
 def package_zip() -> bytes:
-    """The package (without the GUI) as a zip of its Python sources and XSD schemas, for loading into Pyodide."""
+    """The package (without the GUI) as a zip of its Python sources, for loading into Pyodide.
+
+    The stationxml_validator package, sources and XSD schemas, is added when installed.
+    """
     buf = io.BytesIO()
     with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as zf:
-        for path in sorted([*PACKAGE_DIR.rglob("*.py"), *PACKAGE_DIR.rglob("*.xsd")]):
+        for path in sorted(PACKAGE_DIR.rglob("*.py")):
             rel = path.relative_to(PACKAGE_DIR)
             if rel.parts[0] == "gui":
                 continue
             zf.write(path, (Path("seismic_response") / rel).as_posix())
+        validator = _validator_dir()
+        if validator is not None:
+            for path in sorted([*validator.rglob("*.py"), *validator.rglob("*.xsd")]):
+                zf.write(path, (Path("stationxml_validator") / path.relative_to(validator)).as_posix())
     return buf.getvalue()
 
 

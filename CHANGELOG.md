@@ -9,14 +9,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
-- StationXML validation (FDSN schema and EarthScope metadata rules) as
-  `seismic_response.validation` and `seismic_response.validate_stationxml`,
-  incorporating the Java StationXML Validator 1.9.0: its rules 101-423 and its test
-  suite (command line tests, rule condition tests and the test-file corpus with its
-  expected output); differences are listed in `validation-deviations.md`
-- `stationxml-validator` command and `seismic-response validate` subcommand
-- Validator rules 430-437, absent from the Java validator, that check the numbers of
-  the response:
+- Response checks, `seismic_response.check_response` and the `seismic-response check`
+  subcommand, also run by the GUI, which check the numbers of the response (rules
+  430-437 of stationxml-validator):
   - 430: stage gains, carried to the sensitivity frequency, give the sensitivity
   - 431: poles/zeros normalization gives unity gain, with a hint when Hz and rad/s
     look swapped
@@ -26,13 +21,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 435: poles are stable
   - 436: a symmetric FIR's delay is half its length
   - 437: response-list frequencies increase and values are valid
-- Validation of RESP and SAC PZ files, which get the response rules, in
-  `stationxml-validator`, `seismic_response.validation` and the GUI
+- Optional StationXML validation (FDSN schema and EarthScope metadata rules) with the
+  `validation` extra (stationxml-validator) in `seismic_response.validate_stationxml`,
+  the `seismic-response validate` subcommand and the GUI
 - `seismic_response.stationxml.parse_channel`, which reads one StationXML `Channel` element
-
-### Changed
-
-- Require lxml, used only by validation
 
 ### Fixed
 

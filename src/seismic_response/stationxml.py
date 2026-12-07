@@ -3,8 +3,8 @@
 Only the parts needed to evaluate a response are read: the network/station/channel
 codes and epoch, and the ``Response`` element with its stages.  The mapping follows
 the conversion evalresp performs from StationXML to RESP.  The document is not
-schema-checked.  StationXML validation reads the document separately
-(:mod:`seismic_response.validation.parser`), keeping values as written.
+schema-checked; stationxml-validator does that, reading the document separately and
+keeping values as written.
 """
 
 from __future__ import annotations

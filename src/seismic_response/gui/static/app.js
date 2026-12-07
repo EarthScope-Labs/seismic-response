@@ -259,12 +259,16 @@ async function fetchFdsn() {
 /* ------------------------------------------------------------------ StationXML validation */
 
 const V = {
-  result: null, // last validation reply, plus the name of the file it covers
-  seq: 0,       // validation sequence number (to drop stale replies)
+  result: null,     // last validation reply, plus the name of the file it covers
+  seq: 0,           // validation sequence number (to drop stale replies)
+  available: false, // stationxml-validator is installed; otherwise only the response checks run
 };
 
 /** List the loads, each with a Validate button; RESP and SAC PZ get the response rules only. */
 async function refreshSources() {
+  $('valLabel').textContent = V.available
+    ? 'Validate (FDSN schema and metadata rules)'
+    : 'Check responses (rules 430-437)';
   let list = [];
   try { list = await backend.call('sources'); } catch (e) { /* backend gone: show nothing */ }
   const ul = $('valSources');
@@ -273,14 +277,15 @@ async function refreshSources() {
     const li = document.createElement('li');
     const name = document.createElement('span');
     name.className = 'val-name'; name.textContent = shortName(src.name); name.dataset.tip = src.name;
-    if (!src.stationxml) {
+    if (V.available && !src.stationxml) {
       const note = document.createElement('span');
       note.className = 'val-note'; note.textContent = 'response rules';
       name.append(' ', note);
     }
     const btn = document.createElement('button');
-    btn.type = 'button'; btn.textContent = 'Validate'; btn.dataset.load = String(src.load);
-    btn.setAttribute('aria-label', `Validate ${shortName(src.name)}`);
+    const verb = V.available ? 'Validate' : 'Check';
+    btn.type = 'button'; btn.textContent = verb; btn.dataset.load = String(src.load);
+    btn.setAttribute('aria-label', `${verb} ${shortName(src.name)}`);
     btn.onclick = () => runValidation(src.load, src.name);
     li.append(name, btn);
     ul.appendChild(li);
@@ -303,7 +308,7 @@ async function runValidation(load, name) {
   renderValidation();
   let res;
   try {
-    await backend.need('lxml');
+    if (V.available) await backend.need('lxml');
     res = await backend.call('validate', load, '{}');
   } catch (e) { res = { ok: false, error: e.message }; }
   if (mine !== V.seq) return;
@@ -337,14 +342,16 @@ function renderValidation() {
   tbody.innerHTML = '';
   table.hidden = true;
   $('valCsv').disabled = true;
-  $('valTitle').textContent = `Validation · ${shortName(r.name)}`;
-  if (r.pending) { setMsg(summary, 'Validating…'); return; }
+  const checks = r.scope === 'response' || (r.pending && !V.available);
+  $('valTitle').textContent = `${checks ? 'Response checks' : 'Validation'} · ${shortName(r.name)}`;
+  $('valNote').hidden = !checks;
+  if (r.pending) { setMsg(summary, checks ? 'Checking…' : 'Validating…'); return; }
   if (!r.ok) {
-    setMsg(summary, (r.schema ? 'Does not comply with the FDSN StationXML schema: ' : 'Could not validate: ') + r.error, 'error');
+    setMsg(summary, (r.schema ? 'Does not comply with the FDSN StationXML schema: ' : (checks ? 'Could not check: ' : 'Could not validate: ')) + r.error, 'error');
     return;
   }
   const nets = r.networks.length ? ` Networks: ${r.networks.join(', ')}.` : '';
-  if (r.passed) { setMsg(summary, 'PASSED: no rule violations.' + nets, 'passed'); return; }
+  if (r.passed) { setMsg(summary, `PASSED: no ${checks ? 'response check findings' : 'rule violations'}.` + nets, 'passed'); return; }
   const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
   setMsg(summary, `${plural(r.errors, 'error')}, ${plural(r.warnings, 'warning')}.`, r.errors ? 'error' : '');
   $('valCsv').disabled = false;
@@ -1330,7 +1337,11 @@ async function main() {
   try {
     await backend.init();
     setBadge(backend.kind === 'http' ? 'local Python' : 'Python in browser (Pyodide)', true);
-    try { $('version').textContent = 'v' + (await backend.call('version')).version; } catch (e) { /* optional */ }
+    try {
+      const info = await backend.call('version');
+      $('version').textContent = 'v' + info.version;
+      V.available = !!info.validation;
+    } catch (e) { /* optional */ }
     await refreshChannels();
     await refreshSources();
     const urls = new URLSearchParams(location.search).getAll('url').map((u) => u.trim()).filter(Boolean);
