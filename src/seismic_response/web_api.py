@@ -369,9 +369,8 @@ def _check_load(
     load_id: int, name: str, content: Union[str, bytes], ignore_warnings: bool, ignore_rules: List[int]
 ) -> str:
     """:func:`validate` of a load with the numerical response checks only."""
-    data = content.encode("utf-8") if isinstance(content, str) else content
     try:
-        checked = check_file(data, origin=name, skip=ignore_rules)
+        checked = check_file(_xml_bytes(content), origin=name, skip=ignore_rules)
     except SeismicResponseError as exc:
         return json.dumps({"ok": False, "schema": False, "error": str(exc)})
     except Exception as exc:  # malformed input must never break the UI

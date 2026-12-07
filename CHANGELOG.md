@@ -24,12 +24,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Optional StationXML validation (FDSN schema and EarthScope metadata rules) with the
   `validation` extra (stationxml-validator) in `seismic_response.validate_stationxml`,
   the `seismic-response validate` subcommand and the GUI
+- `seismic_response.checks.check_file`, which reads a response file and checks each channel,
+  and `seismic_response.checks.CHECKS`, the description of each rule
 - `seismic_response.stationxml.parse_channel`, which reads one StationXML `Channel` element
+- `seismic_response.evaluate.stage_response`, the response of one stage's filter as stated
+- `seismic_response.units.unit_symbol`
 
 ### Fixed
 
 - Evaluate digital Coefficients with denominators but no numerators as a zero response instead of failing with IndexError
-- Recognize StationXML after a long prolog, return every GUI API error, and fix GUI channel filter and redraw bugs
+- Recognize StationXML after a long prolog
+- Return an error from the GUI API for every failed call
+- Match `[` and `]` literally in the GUI channel filter
+- Redraw the GUI plot when display options change
 
 ## [0.2.0] - 2026-11-18
 

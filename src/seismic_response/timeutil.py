@@ -8,7 +8,7 @@ from typing import Optional
 
 from .errors import ResponseParseError
 
-__all__ = ["parse_iso_time", "format_iso_time", "ensure_utc"]
+__all__ = ["parse_iso_time", "format_iso_time", "ensure_utc", "now_utc"]
 
 _ISO_RE = re.compile(
     r"^\s*(\d{4})-(\d{2})-(\d{2})"
@@ -62,8 +62,12 @@ def ensure_utc(t: datetime) -> datetime:
     return t.astimezone(timezone.utc)
 
 
+def now_utc() -> datetime:
+    return datetime.now(timezone.utc)
+
+
 def format_report_time(t: Optional[datetime]) -> str:
     """``yyyy-MM-ddTHH:mm:ss`` in UTC, as stationxml-validator reports dates, or ``""``."""
     if t is None:
         return ""
-    return f"{t.astimezone(timezone.utc):%Y-%m-%dT%H:%M:%S}"
+    return f"{ensure_utc(t):%Y-%m-%dT%H:%M:%S}"

@@ -218,7 +218,10 @@ def check_gain_frequency(st: Stage) -> _Result:
     if at_gain is None:
         return []
     if _is_digital(st):
-        nyquist = 0.5 / _sint(st)
+        sint = _sint(st)
+        if sint is None:
+            return []
+        nyquist = 0.5 / sint
         if fg >= nyquist:
             return [(WARNING, f"[stage {label}] StageGain:Frequency {fg:g} Hz is not below Nyquist {nyquist:g} Hz")]
     if fg == 0 and at_gain == 0:
