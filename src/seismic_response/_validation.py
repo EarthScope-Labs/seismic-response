@@ -24,14 +24,15 @@ def available() -> bool:
 def load() -> ModuleType:
     """The ``stationxml_validator`` package with its ``cli``, ``engine`` and ``output`` modules imported.
 
-    Raises :class:`SeismicResponseError` with the install hint when it is not installed.
+    Raises :class:`SeismicResponseError` with the install hint when it is not installed,
+    and naming the missing module when one it needs, such as lxml, is not.
     """
     try:
         package = importlib.import_module("stationxml_validator")
         for name in ("cli", "engine", "output"):
             importlib.import_module(f"stationxml_validator.{name}")
     except ModuleNotFoundError as exc:
-        if exc.name != "stationxml_validator":
-            raise
-        raise SeismicResponseError(INSTALL_HINT) from exc
+        if exc.name == "stationxml_validator":
+            raise SeismicResponseError(INSTALL_HINT) from exc
+        raise SeismicResponseError(f"StationXML validation requires the {exc.name} package: {exc}") from exc
     return package

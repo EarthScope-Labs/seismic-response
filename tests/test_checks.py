@@ -11,7 +11,7 @@ from pathlib import Path
 import pytest
 
 from seismic_response import Finding, check_response, parse_response
-from seismic_response.checks import CHECKS, check_file
+from seismic_response.checks import CHECKS, ERROR, WARNING, check_file
 from seismic_response.cli import main
 from seismic_response.evaluate import stage_response
 from seismic_response.model import (
@@ -64,11 +64,12 @@ def fir(sequence=3, coefficients=(0.25, 0.5, 0.25), symmetry="A", rate=200.0, fa
     )
 
 
-def channel(*stages: Stage, sensitivity=None) -> Channel:
+def channel(*stages: Stage, sensitivity=None, sensitivity_frequency=1.0) -> Channel:
     stages = list(stages) or [sensor(), digitizer(), fir()]
     if sensitivity is None:
         sensitivity = SENSOR_GAIN * DIGITIZER_GAIN * abs(0.5 + 0.5 * math.cos(2 * math.pi / 200))
-    return Channel("XX", "TEST", "00", "BHZ", stages=[*stages, Stage(0, gain=Gain(sensitivity, 1.0))])
+    sensitivity_stage = Stage(0, gain=Gain(sensitivity, sensitivity_frequency))
+    return Channel("XX", "TEST", "00", "BHZ", stages=[*stages, sensitivity_stage])
 
 
 def violations(chan: Channel) -> list[Finding]:
@@ -159,23 +160,44 @@ def test_sensitivity_projects_stage_gains_to_the_sensitivity_frequency():
     assert 430 not in rule_ids(channel(stage, digitizer(), fir()))
 
 
-def test_sensitivity_leaves_rule_412_cases_to_412():
+def deferred_ids(chan: Channel) -> set[int]:
+    return {f.rule for f in check_response(chan, defer=(411, 412, 413))}
+
+
+def test_sensitivity_checks_gains_at_the_sensitivity_frequency():
+    stages = [sensor(), digitizer(), fir()]
+    for stage in stages[1:]:
+        stage.gain = Gain(stage.gain.value, 1.0)
+    assert 430 not in rule_ids(channel(*stages, sensitivity=SENSOR_GAIN * DIGITIZER_GAIN))
+    [finding] = [f for f in violations(channel(*stages, sensitivity=SENSOR_GAIN * DIGITIZER_GAIN * 2)) if f.rule == 430]
+    assert finding.severity == WARNING and "50.0% apart" in finding.message
+
+
+def test_sensitivity_defers_rule_412_cases_to_412():
     # Every gain at the sensitivity frequency with a positive product: rule 412 checks it.
     stages = [sensor(), digitizer(), fir()]
     for stage in stages[1:]:
         stage.gain = Gain(stage.gain.value, 1.0)
-    assert 430 not in rule_ids(channel(*stages, sensitivity=SENSOR_GAIN * DIGITIZER_GAIN * 2))
+    assert 430 not in deferred_ids(channel(*stages, sensitivity=SENSOR_GAIN * DIGITIZER_GAIN * 2))
     stages[1].gain = Gain(-DIGITIZER_GAIN, 1.0)  # a negative product, which 412 passes
-    assert 430 in rule_ids(channel(*stages, sensitivity=SENSOR_GAIN * DIGITIZER_GAIN * 2))
+    assert 430 in deferred_ids(channel(*stages, sensitivity=SENSOR_GAIN * DIGITIZER_GAIN * 2))
 
 
-def test_sensitivity_leaves_zero_gains_and_nyquist_to_413_and_411():
+def test_sensitivity_reports_zero_gains_and_nyquist():
     zero = digitizer()
     zero.gain = Gain(0.0, 0.0)
-    assert 430 not in rule_ids(channel(sensor(), zero, fir()))
-    above = channel()
-    above.stages[-1].gain = Gain(above.stages[-1].gain.value, 60.0)  # output Nyquist is 50 Hz
-    assert 430 not in rule_ids(above)
+    [finding] = [f for f in violations(channel(sensor(), zero, fir())) if f.rule == 430]
+    assert (finding.severity, finding.message) == (ERROR, "[stage 02] StageGain is 0")
+    above = channel(sensitivity_frequency=60.0)  # output Nyquist is 50 Hz
+    [finding] = [f for f in violations(above) if f.rule == 430]
+    assert finding.severity == WARNING and "at or above the output Nyquist frequency 50 Hz" in finding.message
+
+
+def test_sensitivity_defers_zero_gains_and_nyquist_to_413_and_411():
+    zero = digitizer()
+    zero.gain = Gain(0.0, 0.0)
+    assert 430 not in deferred_ids(channel(sensor(), zero, fir()))
+    assert 430 not in deferred_ids(channel(sensitivity_frequency=60.0))
 
 
 # ------------------------------------------------------------------ 431 normalization
@@ -195,6 +217,11 @@ def test_normalization_hz_rad_hint():
     stage.filter.a0 /= (2 * math.pi) ** (len(SENSOR_POLES) - 2)
     [message] = messages(channel(stage, digitizer(), fir()), 431)
     assert "Hz and rad/s swapped" in message
+
+
+def test_normalization_factor_zero():
+    pz = PolesZeros(LAPLACE_RADIANS, [], [complex(-1, 0)], a0=0.0, a0_freq=1.0)
+    assert messages(channel(sensor(filter=pz)), 431) == ["[stage 01] NormalizationFactor is 0"]
 
 
 def test_normalization_laplace_hertz_and_zero_frequency():
@@ -226,7 +253,13 @@ def test_fir_sum_not_one_and_high_pass():
 def test_fir_sum_of_huge_coefficients():
     huge = violations(channel(sensor(), digitizer(), fir(coefficients=(1e308, 1e308))))
     assert [f.message for f in huge if f.rule == 432] == ["[stage 03] FIR coefficients sum to inf, not 1"]
-    assert 432 not in rule_ids(channel(sensor(), digitizer(), fir(coefficients=(math.inf, -math.inf))))
+    infinite = violations(channel(sensor(), digitizer(), fir(coefficients=(math.inf, -math.inf))))
+    assert [f.message for f in infinite if f.rule == 432] == ["[stage 03] FIR coefficients sum to nan, not 1"]
+
+
+def test_fir_sum_of_nan_coefficients():
+    found_nan = violations(channel(sensor(), digitizer(), fir(coefficients=(math.nan, 0.5))))
+    assert [f.message for f in found_nan if f.rule == 432] == ["[stage 03] FIR coefficients sum to nan, not 1"]
 
 
 # ------------------------------------------------------------------ 433 gain frequency

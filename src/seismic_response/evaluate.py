@@ -708,6 +708,7 @@ def _normalize(work: _Work, opts: _Options, ident: str) -> None:
                 flt.h0 = 1.0
                 df = _iir_trans(flt, 2 * math.pi * gain.frequency, st.sint)
                 of = _iir_trans(flt, w, st.sint)
+                reset = bool(flt.numerators)  # with no numerators the response is zero at every frequency
             else:
                 reset = False
 

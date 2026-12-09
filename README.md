@@ -75,8 +75,8 @@ cat station.xml | pyevalresp '*' 'BH?' 2020 5 0.01 10 50 -stdio -x
 
 Run `pyevalresp` without arguments for the full option list. Options are read as evalresp reads them
 (`getopt_long_only`): `-units vel`, `--units=vel`, `-uvel`, unique prefixes such as `-unw`, and grouped
-flags such as `-vx` all work. An empty location list (`-l ''`) matches any location; `-l --` selects the
-empty location code. Differences from the C program:
+flags such as `-vx` all work. An empty location list (`-l ''`) matches any location; `-l --` or a blank
+`-l '  '` selects the empty location code. Differences from the C program:
 - `-u` defaults to `def` (the units documented in the response) rather than evalresp's `vel`; pass
   `-u vel` to get evalresp's behavior. A response whose input units are not ground motion (pressure,
   counts, none documented, ...) therefore evaluates with no `-u`, where evalresp fails and asks for
@@ -96,7 +96,10 @@ empty location code. Differences from the C program:
 `seismic_response.check_response` checks the numbers of a channel's response, as stated: the sensitivity against
 the stage gains carried to the sensitivity frequency, poles/zeros normalization, FIR coefficient sums, gain
 frequencies against the Nyquist frequency and the passband, conjugate pairs, pole stability, symmetric FIR delays and
-response-list values. These are rules 430-437 of stationxml-validator, which runs the same code.
+response-list values. The sensitivity check also reports a sensitivity frequency at or above the output Nyquist
+frequency and a zero stage gain. These are rules 430-437 of stationxml-validator, which runs the same code and
+leaves those two cases, and gains all stated at the sensitivity frequency, to its rules 411-413
+(`defer=(411, 412, 413)`).
 
 ```python
 for channel in sr.read_response("station.xml"):
@@ -105,16 +108,17 @@ for channel in sr.read_response("station.xml"):
 ```
 
 Each `Finding` has a `rule`, a `severity` (`"error"` or `"warning"`), the `stage` number (`None` for the whole
-response) and a `message`. Responses with a polynomial are not checked; stationxml-validator also skips the
-channels its other response rules skip, such as state-of-health channels. `seismic_response.checks.check_file` reads
-a file and skips the checks its format cannot support: SAC PZ normalization and gain frequency are set by the reader.
+response) and a `message`. Responses with a polynomial, or with a stage 0 that is more than a sensitivity, are not
+checked; stationxml-validator also skips the channels its other response rules skip, such as state-of-health
+channels. `seismic_response.checks.check_file` reads a file and skips the checks its format cannot support: SAC PZ
+normalization and gain frequency are set by the reader.
 
 ```sh
 seismic-response check FILE... [-c CHANNEL] [--ignore-warnings] [--ignore-rules 431,433]
 ```
 
-prints the findings of each file as the CSV rows of `stationxml-validator`, or `PASSED`; `-c` selects channels by
-an NSLC or Source ID glob. The exit status is 0 when the files were checked, and 1 when one could not be read.
+prints the findings of each file as the CSV rows of `stationxml-validator` (unquoted, as it writes them), or
+`PASSED`; `-c` selects channels by an NSLC or Source ID glob. The exit status is 0 when the files were checked, and 1 when one could not be read.
 
 ## StationXML validation
 

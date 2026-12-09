@@ -99,6 +99,15 @@ def test_iir_coefficients_match_direct_evaluation():
     assert c.evaluate([f], unit="def").values[0] == pytest.approx(transform(num) / transform(den), rel=1e-12)
 
 
+@pytest.mark.parametrize("gain_frequency", [1.0, 2.0])
+def test_iir_coefficients_without_numerators_are_a_zero_response(gain_frequency):
+    zero = Stage(2, VOLTS, COUNTS, IIRCoefficients([], [1.0, 0.5]), Decimation(100.0, 1), Gain(1.0, gain_frequency))
+    sensor = lowpass(1.0, gain=10.0)
+    sensor.gain = Gain(10.0, 1.0)
+    c = chan(sensor, zero, Stage(0, gain=Gain(10.0, 1.0)))
+    assert c.evaluate([1.0, 2.0], unit="vel").values == [0j, 0j]
+
+
 def test_polynomial_response_follows_the_maclaurin_derivative():
     # y = c0 + c1 x + c2 x^2  ->  slope at x is c1 + 2 c2 x
     poly = Stage(1, VOLTS, COUNTS, Polynomial([0.5, 0.1, 0.02]))

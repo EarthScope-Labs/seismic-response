@@ -28,11 +28,18 @@ _FOREVER = float("inf")
 
 
 def split_patterns(value: Union[None, str, Iterable[str]]) -> List[str]:
-    """Split a comma or space separated pattern list; ``None`` or a blank string means match anything."""
+    """Split a comma or space separated pattern list.
+
+    ``None`` or an empty string means match anything; a string of only blanks is the
+    empty location code, as in evalresp.
+    """
     if value is None:
         return ["*"]
     if isinstance(value, str):
-        return value.replace(",", " ").split() or ["*"]
+        parts = value.replace(",", " ").split()
+        if not parts:
+            return [""] if value and not value.strip() else ["*"]
+        return parts
     return list(value)
 
 

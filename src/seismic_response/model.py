@@ -35,6 +35,9 @@ __all__ = [
     "Stage",
     "Channel",
     "Filter",
+    "LAPLACE_RADIANS",
+    "LAPLACE_HERTZ",
+    "Z_TRANSFORM",
     "nslc_to_source_id",
     "source_id_to_nslc",
 ]

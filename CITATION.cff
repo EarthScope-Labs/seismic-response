@@ -2,12 +2,14 @@ cff-version: 1.2.0
 message: "If you use this software, please cite it using the metadata from this file."
 type: software
 title: "seismic-response"
-version: "0.2.0"
+version: "0.3.0"
 abstract: >-
   Evaluate seismological instrument responses (StationXML, SEED RESP, SAC poles-and-zeros)
-  with evalresp-compatible output, and validate StationXML against the FDSN schema and
-  metadata rules. Python library, evalresp-compatible and stationxml-validator command
-  lines, and an interactive GUI that also runs entirely in the browser.
+  with evalresp-compatible output, and check them numerically (sensitivity, normalization,
+  FIR sums, gain frequencies, conjugate pairs, pole stability). Python library,
+  evalresp-compatible command line, and an interactive GUI that also runs entirely in the
+  browser. StationXML validation against the FDSN schema and metadata rules is available
+  through the optional stationxml-validator package.
 authors:
   - name: "EarthScope Consortium"
   - family-names: Trabant

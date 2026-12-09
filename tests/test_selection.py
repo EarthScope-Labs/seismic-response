@@ -75,6 +75,9 @@ def test_glob_patterns_and_lists():
 def test_empty_location_and_empty_network():
     # a location of only blanks selects the empty location; '??' selects any location
     assert [c.station for c in sr.select_channels(CHANNELS, location=[""], time=d(2010))] == ["NONET"]
+    assert [c.station for c in sr.select_channels(CHANNELS, location="  ", time=d(2010))] == ["NONET"]
+    assert [c.station for c in sr.select_channels(CHANNELS, location=["  "], time=d(2010))] == ["NONET"]
+    assert len(sr.select_channels(CHANNELS, location="", time=d(2010))) == 4
     assert len(sr.select_channels(CHANNELS, location="??", time=d(2010))) == 4
     assert [c.station for c in sr.select_channels(CHANNELS, network=[""], time=d(2010))] == ["NONET"]
     assert [c.station for c in sr.select_channels(CHANNELS, network="??", station="NONET", time=d(2010))] == ["NONET"]

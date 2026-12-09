@@ -32,7 +32,7 @@ dependencies = []
 
 [project.optional-dependencies]
 # StationXML validation against the FDSN schema and the EarthScope metadata rules.
-validation = ["stationxml-validator"]
+validation = ["stationxml-validator>=0.1"]
 # Native desktop window for the GUI (otherwise the default browser is used).
 desktop = ["pywebview>=6.2"]
 test = ["pytest>=9"]

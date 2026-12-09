@@ -187,6 +187,10 @@ POS = ["S", "C", "2000", "1"]
         (["-uni", "dis"], "unit", "dis"),  # unique prefix
         (["-udis"], "unit", "dis"),  # value attached to a short option
         (["-rcs"], "format", "cs"),
+        (["-r=cs"], "format", "cs"),  # 'r' is a prefix of 'response' only
+        (["-n=IU"], "network", "IU"),
+        (["-l=00"], "location", "00"),
+        (["-f=x.xml"], "file", "x.xml"),
         (["-resp", "cs"], "format", "cs"),
         (["-S", "2"], "start_stage", 2),
         (["-S2"], "start_stage", 2),
@@ -229,7 +233,9 @@ def test_parse_args_counts_grouped_verbose_flags():
         (["-st", "1"], "Ambiguous option: -st"),  # stage, stdio
         (["-i"], "Ambiguous option: -i"),  # il, ii
         (["-unwrap=1"], "does not take an argument"),
-        (["-u=dis"], "Could not match '=dis'"),  # short option with the value '=dis', as evalresp
+        (["-u=dis"], "Ambiguous option: -u=dis"),  # units, unwrap
+        (["-t=12"], "Ambiguous option: -t=12"),  # time, ts
+        (["-S=1"], "=1"),  # no long name: the short option with the value '=1'
         (["-u"], "Missing argument for option 'u'"),
         (["-units"], "Missing argument for option 'units'"),
         (["-u", "-ts"], "Could not match '-ts'"),
@@ -245,10 +251,18 @@ def test_unknown_option_exits_with_usage(run):
     assert rc == 3 and "Unrecognized option: -zz" in err and "USAGE:" in err
 
 
-@pytest.mark.parametrize("location", ["", "  ", "??", "*", "00, 10", " 00"])
-def test_blank_or_wild_location_lists_match_like_evalresp(run, location):
+@pytest.mark.parametrize("location", ["", "??", "*", "00, 10", " 00"])
+def test_empty_or_wild_location_lists_match_like_evalresp(run, location):
     assert run(*BASE, "-f", ANMO, "-l", location, "-r", "fap")[0] == 0
     assert (run.dir / "FAP.IU.ANMO.00.BHZ").exists()
+
+
+def test_blank_location_is_the_empty_location_code(run):
+    attu = str(DATA / "real" / "RESP.IM.ATTU..BHE")
+    assert run("ATTU", "BHE", "2010", "1", "1", "1", "1", "-f", attu, "-l", "  ", "-r", "fap")[0] == 0
+    assert (run.dir / "FAP.IM.ATTU..BHE").exists()
+    run(*BASE, "-f", ANMO, "-l", "  ", "-r", "cs")
+    assert not list(run.dir.glob("SPECTRA.*"))
 
 
 def test_empty_location_code_is_dashes(run):

@@ -269,6 +269,19 @@ def test_validation_hooks_give_the_install_hint(without_validator, capsys):
     assert "seismic-response[validation]" in capsys.readouterr().err
 
 
+def test_validation_hooks_name_a_missing_dependency(monkeypatch, capsys):
+    from seismic_response import SeismicResponseError, cli, validate_stationxml
+
+    def import_module(name):
+        raise ModuleNotFoundError("No module named 'lxml'", name="lxml")
+
+    monkeypatch.setattr(_validation.importlib, "import_module", import_module)
+    with pytest.raises(SeismicResponseError, match="requires the lxml package"):
+        validate_stationxml(DATA / "real" / "station-3.xml")
+    assert cli.main(["validate", str(DATA / "real" / "station-3.xml")]) == 1
+    assert "requires the lxml package" in capsys.readouterr().err
+
+
 def test_validate_rejects_bad_requests():
     web_api.load("RESP.IU.ANMO.00.BHZ", ANMO)
     assert json.loads(web_api.validate(5)) == {"ok": False, "schema": False, "error": "No such load"}

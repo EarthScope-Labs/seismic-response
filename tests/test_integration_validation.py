@@ -78,5 +78,7 @@ def test_response_checks_match_validation(relative):
         if rule in ADDED_RULES
         for v in vs
     )
-    checked = sorted((f.rule, f.severity, f.message) for _, findings in check_file(path) for f in findings)
+    checked = sorted(
+        (f.rule, f.severity, f.message) for _, findings in check_file(path, defer=(411, 412, 413)) for f in findings
+    )
     assert checked == validated

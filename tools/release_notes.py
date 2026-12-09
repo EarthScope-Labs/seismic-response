@@ -3,7 +3,8 @@
 
 usage: release_notes.py TAG NOTES_FILE
 
-TAG is `v` followed by the package version. The CHANGELOG section headed by that tag becomes NOTES_FILE.
+TAG is `v` followed by the package version. The CHANGELOG section headed by that version (`## [X.Y.Z] - date`)
+becomes NOTES_FILE.
 Exits non-zero, naming the mismatch, if any of the three disagree with the tag or the section is empty.
 """
 
@@ -32,12 +33,12 @@ def citation_version() -> str:
 
 def changelog_section(version: str) -> str:
     text = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
-    m = re.search(rf"^##[ \t]+v?{re.escape(version)}(?:[ \t][^\n]*)?$\n(.*?)(?=^##[ \t]|\Z)", text, re.M | re.S)
+    m = re.search(rf"^##[ \t]+\[?v?{re.escape(version)}\]?(?:[ \t][^\n]*)?$\n(.*?)(?=^##[ \t]|\Z)", text, re.M | re.S)
     if not m:
-        sys.exit(f"error: CHANGELOG.md has no '## v{version}' section")
+        sys.exit(f"error: CHANGELOG.md has no '## [{version}]' section")
     notes = m.group(1).strip()
     if not notes:
-        sys.exit(f"error: CHANGELOG.md section 'v{version}' is empty")
+        sys.exit(f"error: CHANGELOG.md section '[{version}]' is empty")
     return notes
 
 

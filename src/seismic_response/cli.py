@@ -305,8 +305,8 @@ def parse_evalresp_args(argv: Sequence[str]) -> _Args:
             logging.getLogger("seismic_response").warning("Unrecognized parameter:  %s", tok)
             continue
         body = tok[2:] if tok.startswith("--") else tok[1:]
-        if not tok.startswith("--") and body[:1] in _SHORT_OPTIONS and body[1:2] in ("", "="):
-            match = None  # "-u" and "-u=..." are short options
+        if not tok.startswith("--") and body in _SHORT_OPTIONS:
+            match = None  # "-u" is a short option; other tokens try the long names first
         else:
             key, eq, attached = body.partition("=")
             if key in _LONG_OPTIONS:

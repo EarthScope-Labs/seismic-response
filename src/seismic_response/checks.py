@@ -26,6 +26,8 @@ from .units import DIS, classify_units
 
 __all__ = [
     "CHECKS",
+    "ERROR",
+    "WARNING",
     "RESP_SKIPPED",
     "SACPZ_SKIPPED",
     "Finding",
@@ -116,27 +118,46 @@ def _usable(value: float | None) -> bool:
 _Result = list[tuple[str, str]]
 
 
-def check_sensitivity(stages: Sequence[Stage], sensitivity: Gain | None) -> _Result:
+def check_sensitivity(stages: Sequence[Stage], sensitivity: Gain | None, defer: Iterable[int] = ()) -> _Result:
     """Rule 430: the stage gains, carried to the sensitivity frequency, give the sensitivity.
 
     Each stage contributes its gain times its filter's response at the sensitivity
     frequency relative to the gain frequency. Magnitudes are compared, so polarity is not.
-    Passes the cases rules 411-413 check: a sensitivity frequency at or above the output
-    Nyquist frequency (411), every gain given at the sensitivity frequency with a
+    A sensitivity frequency at or above the output Nyquist frequency is a warning and a
+    zero stage gain an error. ``defer`` names rules of stationxml-validator that check
+    some cases instead, which then pass here: a sensitivity frequency at or above the
+    output Nyquist frequency (411), every gain given at the sensitivity frequency with a
     positive product (412) and a zero gain (413).
     """
     if sensitivity is None or not _usable(sensitivity.value) or not stages:
         return []
+    defer = set(defer)
     fs = sensitivity.frequency or 0.0
     decimating = [st.decimation for st in stages if st.decimation is not None]
     if decimating and decimating[-1].input_sample_rate > 0 and decimating[-1].factor > 0:
-        if fs >= decimating[-1].input_sample_rate / decimating[-1].factor / 2:
-            return []  # rule 411
+        nyquist = decimating[-1].input_sample_rate / decimating[-1].factor / 2
+        if fs >= nyquist:
+            if 411 in defer:
+                return []
+            return [
+                (
+                    WARNING,
+                    f"InstrumentSensitivity frequency {fs:g} Hz is at or above the output Nyquist "
+                    f"frequency {nyquist:g} Hz",
+                )
+            ]
     gains = [st.gain for st in stages]
-    if any(g is not None and g.value == 0 for g in gains):
-        return []  # rule 413
-    if all(g is not None and g.frequency == fs for g in gains) and math.prod(g.value for g in gains) > 0:
-        return []  # rule 412
+    zero = [st for st in stages if st.gain is not None and st.gain.value == 0]
+    if zero:
+        if 413 in defer:
+            return []
+        return [(ERROR, f"[stage {_label(st.sequence)}] StageGain is 0") for st in zero]
+    if (
+        412 in defer
+        and all(g is not None and g.frequency == fs for g in gains)
+        and math.prod(g.value for g in gains) > 0
+    ):
+        return []
     product = 1.0
     for st in stages:
         if st.filter is not None:
@@ -171,6 +192,8 @@ def check_normalization(st: Stage) -> _Result:
     if not isinstance(f, PolesZeros) or f.kind == Z_TRANSFORM:
         return []
     label = _label(st.sequence)
+    if not _usable(f.a0):
+        return [(WARNING, f"[stage {label}] NormalizationFactor is {f.a0:g}")]
     value = _magnitude(st, f.a0_freq)
     if not _usable(value):
         if f.a0_freq == 0:
@@ -198,7 +221,7 @@ def check_fir_sum(st: Stage) -> _Result:
     label = _label(st.sequence)
     if abs(total) < _FIR_SUM_TOL:
         return [(WARNING, f"[stage {label}] FIR coefficients sum to {total:.6g}, a high-pass filter?")]
-    if abs(total - 1) > _FIR_SUM_TOL:
+    if not abs(total - 1) <= _FIR_SUM_TOL:  # NaN too
         return [(WARNING, f"[stage {label}] FIR coefficients sum to {total:.6g}, not 1")]
     return []
 
@@ -362,10 +385,14 @@ def checkable(channel: Channel) -> bool:
     return len(zeros) <= 1 and all(st.filter is None and st.decimation is None for st in zeros)
 
 
-def check_response(channel: Channel, *, rules: Iterable[int] | None = None, skip: Iterable[int] = ()) -> list[Finding]:
+def check_response(
+    channel: Channel, *, rules: Iterable[int] | None = None, skip: Iterable[int] = (), defer: Iterable[int] = ()
+) -> list[Finding]:
     """Run the numerical checks (rules 430-437, :data:`CHECKS`) on a channel's response.
 
     ``rules`` limits the checks run (default all) and ``skip`` leaves some out.
+    ``defer`` names stationxml-validator rules 411-413 that the caller runs, whose cases
+    rule 430 then passes (see :func:`check_sensitivity`).
     Responses with a polynomial, or with a stage 0 other than the sensitivity, are not
     checked. Findings are in rule order, then stage order.
     """
@@ -375,7 +402,7 @@ def check_response(channel: Channel, *, rules: Iterable[int] | None = None, skip
     stages = [st for st in channel.stages if st.sequence != 0]
     findings = []
     if 430 in selected:
-        findings += [Finding(430, sev, None, msg) for sev, msg in check_sensitivity(stages, channel.sensitivity)]
+        findings += [Finding(430, sev, None, msg) for sev, msg in check_sensitivity(stages, channel.sensitivity, defer)]
     for rule, check in _STAGE_CHECKS.items():
         if rule in selected:
             findings += [Finding(rule, sev, st.sequence, msg) for st in stages for sev, msg in check(st)]
@@ -383,13 +410,20 @@ def check_response(channel: Channel, *, rules: Iterable[int] | None = None, skip
 
 
 def check_file(
-    source: str | Path | bytes, fmt: str = "auto", *, origin: str = "", skip: Iterable[int] = ()
+    source: str | Path | bytes,
+    fmt: str = "auto",
+    *,
+    origin: str = "",
+    skip: Iterable[int] = (),
+    defer: Iterable[int] = (),
 ) -> list[tuple[Channel, list[Finding]]]:
     """Read a StationXML, RESP or SAC PZ response and check each channel.
 
-    ``source`` is a path or the content, whose file name may be given as ``origin``.
+    ``source`` is a path (``str`` or :class:`~pathlib.Path`) or the content as ``bytes``,
+    whose file name may be given as ``origin``.
     The checks a format cannot support
-    (:data:`RESP_SKIPPED`, :data:`SACPZ_SKIPPED`) are skipped, as well as ``skip``.
+    (:data:`RESP_SKIPPED`, :data:`SACPZ_SKIPPED`) are skipped, as well as ``skip``;
+    ``defer`` is passed to :func:`check_response`.
     Raises :class:`~seismic_response.SeismicResponseError` for content that cannot be read.
     """
     from . import _resolve_format, parse_response
@@ -401,7 +435,7 @@ def check_file(
     resolved = _resolve_format(content, fmt)
     channels = parse_response(content, origin=origin, fmt=resolved)
     skipped = set(skip) | {"sacpz": SACPZ_SKIPPED, "resp": RESP_SKIPPED}.get(resolved, frozenset())
-    return [(ch, check_response(ch, skip=skipped)) for ch in channels]
+    return [(ch, check_response(ch, skip=skipped, defer=defer)) for ch in channels]
 
 
 def _report_rows(

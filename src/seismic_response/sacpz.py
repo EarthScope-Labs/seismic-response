@@ -76,6 +76,7 @@ class _Block:
         self.counts: Dict[str, int] = {}
         self.constant: Optional[float] = None
         self.current: Optional[str] = None  # "ZEROS" or "POLES" while collecting value lines
+        self.closed = False  # CONSTANT came after ZEROS or POLES, which then start the next block
         self.has_data = False
 
 
@@ -120,7 +121,7 @@ def parse_sacpz(content: Union[str, bytes], origin: str = "") -> List[Channel]:
         tokens = line.split()
         keyword = tokens[0].upper()
         if keyword in ("ZEROS", "POLES"):
-            if keyword in block.counts:  # a repeated keyword starts the next (unannotated) block
+            if keyword in block.counts or block.closed:  # the next (unannotated) block
                 finish(line_no)
             try:
                 count = int(tokens[1])
@@ -141,6 +142,7 @@ def parse_sacpz(content: Union[str, bytes], origin: str = "") -> List[Channel]:
             except (IndexError, ValueError):
                 raise fail(line_no, "CONSTANT needs a number") from None
             block.current = None
+            block.closed = bool(block.counts)
             block.has_data = True
         else:
             if block.current is None:

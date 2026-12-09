@@ -103,6 +103,12 @@ def test_several_unannotated_blocks_split_on_repeated_keywords():
     assert len(parse_sacpz("POLES 1\n-1 0\nCONSTANT 1\nPOLES 1\n-2 0\nCONSTANT 3\n")) == 2
 
 
+def test_a_block_ends_at_a_constant_after_its_poles_and_zeros():
+    first, second = parse_sacpz("POLES 1\n-1 0\nCONSTANT 5\nZEROS 1\n0 0\nPOLES 1\n-2 0\nCONSTANT 7\n")
+    assert first.stage(1).filter.zeros == [] and second.stage(1).filter.zeros == [0j]
+    assert second.stage(1).filter.poles == [complex(-2, 0)]
+
+
 @pytest.mark.parametrize(
     "text",
     [
