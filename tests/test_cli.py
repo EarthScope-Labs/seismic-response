@@ -239,11 +239,23 @@ def test_parse_args_counts_grouped_verbose_flags():
         (["-u"], "Missing argument for option 'u'"),
         (["-units"], "Missing argument for option 'units'"),
         (["-u", "-ts"], "Could not match '-ts'"),
+        (["-t", "1:2:nan"], "Cannot parse '1:2:nan' as a time"),
+        (["-t", "1:2:inf"], "Cannot parse '1:2:inf' as a time"),
+        (["-t", "25"], "Cannot parse '25' as a time"),
+        (["-t", "1:60"], "Cannot parse '1:60' as a time"),
+        (["-stage", "-1"], "Cannot parse stage number '-1'"),
+        (["-stage", "1", "-1"], "Cannot parse stage number '-1'"),
     ],
 )
 def test_parse_args_rejects_unknown_ambiguous_and_incomplete_options(opts, message):
     with pytest.raises(cli._InputError, match=message):
         cli.parse_evalresp_args([*POS, *opts])
+
+
+def test_words_after_double_dash_are_unrecognized_parameters(caplog):
+    with caplog.at_level("WARNING", logger="seismic_response"):
+        cli.parse_evalresp_args([*POS, "--", "-zz", "x"])
+    assert [r.getMessage() for r in caplog.records] == ["Unrecognized parameter:  -zz", "Unrecognized parameter:  x"]
 
 
 def test_unknown_option_exits_with_usage(run):

@@ -19,7 +19,7 @@ needs the stationxml-validator package: ``pip install 'seismic-response[validati
 __version__ = "0.3.0"
 
 from pathlib import Path
-from typing import Any, Iterable, List, Union
+from typing import Any, Iterable, List, Optional, Union
 
 from .checks import Finding, check_response
 from .errors import (
@@ -60,6 +60,7 @@ from .stationxml import looks_like_stationxml, parse_stationxml
 __all__ = [
     "__version__",
     "read_response",
+    "detect_format",
     "parse_response",
     "evaluate",
     "generate_frequencies",
@@ -136,6 +137,19 @@ def _resolve_format(content: Union[str, bytes], fmt: str = "auto") -> str:
         return _FORMAT_NAMES[fmt]
     except KeyError:
         raise ResponseValueError(f"Unknown response format {fmt!r}") from None
+
+
+def detect_format(content: Union[str, bytes]) -> Optional[str]:
+    """``"stationxml"``, ``"sacpz"`` or ``"resp"`` for content in that format, else ``None``.
+
+    Unlike :func:`parse_response`, content in none of the formats is not taken to be RESP.
+    """
+    if looks_like_stationxml(content):
+        return "stationxml"
+    if looks_like_sacpz(content):
+        return "sacpz"
+    text = content.decode("utf-8", errors="replace") if isinstance(content, bytes) else content
+    return "resp" if looks_like_resp(text) else None
 
 
 def read_response(path: Union[str, Path], fmt: str = "auto") -> List[Channel]:

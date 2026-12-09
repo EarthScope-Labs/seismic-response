@@ -45,11 +45,33 @@ def test_resp_time_formats():
     assert parse_resp_time("No Ending Time") is None
     assert parse_resp_time("") is None
     assert parse_resp_time("2020,366") == datetime(2020, 12, 31, tzinfo=UTC)
+    assert parse_resp_time("2015,365,24:00:00") == datetime(2016, 1, 1, tzinfo=UTC)
+    assert parse_resp_time("2016,366,23:59:60") == datetime(2017, 1, 1, tzinfo=UTC)
     with pytest.raises(ValueError):
         parse_resp_time("garbage,x")
 
 
-@pytest.mark.parametrize("value", ["2020,0", "2020,367", "2021,366", "2020,400,25:00:00", "2020,1,24", "2020,1,0:60"])
+def test_detect_format():
+    assert sr.detect_format(XML_MIN.format(end="")) == "stationxml"
+    assert sr.detect_format(XML_MIN.format(end="").encode("latin-1")) == "stationxml"
+    assert sr.detect_format("POLES 1\n-1 0\nCONSTANT 2\n") == "sacpz"
+    assert sr.detect_format(RESP_MIN.format(sta="A", net="X", loc="00").encode()) == "resp"
+    assert sr.detect_format("not a response") is None
+    assert sr.detect_format(b"") is None
+
+
+def test_iso_time_leap_second_and_end_of_day():
+    assert parse_iso_time("2016-12-31T23:59:60Z") == datetime(2017, 1, 1, tzinfo=UTC)
+    assert parse_iso_time("2016-12-31T23:59:60.5Z") == datetime(2017, 1, 1, 0, 0, 0, 500000, tzinfo=UTC)
+    assert parse_iso_time("2015-12-31T24:00:00Z") == datetime(2016, 1, 1, tzinfo=UTC)
+    for value in ("2015-12-31T24:00:01Z", "2015-12-31T23:60:00Z", "2015-12-31T23:59:61Z"):
+        with pytest.raises(sr.ResponseParseError):
+            parse_iso_time(value)
+
+
+@pytest.mark.parametrize(
+    "value", ["2020,0", "2020,367", "2021,366", "2020,400,25:00:00", "2020,1,24:00:01", "2020,1,24:01", "2020,1,0:60"]
+)
 def test_resp_time_out_of_range(value):
     with pytest.raises(sr.ResponseParseError):
         parse_resp_time(value)
@@ -286,6 +308,29 @@ def test_stationxml_coefficients_ordered_by_number():
     (c,) = sr.parse_response(XML_MIN.format(end="").replace("</Response>", coefficients))
     iir = c.stage(2).filter
     assert iir.numerators == [0.8, 0.2] and iir.denominators == [1.0, 0.5]
+
+
+def test_stationxml_coefficients_in_document_order_unless_all_are_numbered():
+    coefficients = """<Stage number="2"><Coefficients>
+      <InputUnits><Name>V</Name></InputUnits><OutputUnits><Name>COUNTS</Name></OutputUnits>
+      <CfTransferFunctionType>DIGITAL</CfTransferFunctionType>
+      <Numerator number="1">0.1</Numerator><Numerator>0.2</Numerator><Numerator number="0">0.3</Numerator>
+     </Coefficients>
+     <Decimation><InputSampleRate>100</InputSampleRate><Factor>1</Factor><Offset>0</Offset>
+      <Delay>0</Delay><Correction>0</Correction></Decimation>
+     <StageGain><Value>1.0</Value><Frequency>1.0</Frequency></StageGain></Stage>
+   </Response>"""
+    (c,) = sr.parse_response(XML_MIN.format(end="").replace("</Response>", coefficients))
+    assert c.stage(2).filter.coefficients == [0.1, 0.2, 0.3]  # numerators only: a FIR
+
+
+@pytest.mark.parametrize("codec", ["utf-16", "utf-16-le", "utf-16-be"])
+def test_stationxml_in_utf16_is_detected(codec):
+    xml = XML_MIN.format(end="").replace('encoding="ISO-8859-1"', 'encoding="UTF-16"')
+    data = xml.encode(codec)
+    assert sr.looks_like_stationxml(data)
+    (c,) = sr.parse_response(data)
+    assert c.sensitivity.value == 2000.0
 
 
 def test_channel_str_shows_times_in_utc():

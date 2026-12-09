@@ -227,7 +227,7 @@ def check_fir_sum(st: Stage) -> _Result:
 
 
 def check_gain_frequency(st: Stage) -> _Result:
-    """Rule 433: the gain frequency is below the Nyquist frequency and in the passband.
+    """Rule 433: the gain frequency is below the stage's output Nyquist frequency and in the passband.
 
     The passband is within 3 dB of a digital filter's gain at 0 Hz, or of an analog
     filter's peak within a factor of 100 of the gain frequency, in velocity for a
@@ -244,7 +244,8 @@ def check_gain_frequency(st: Stage) -> _Result:
         sint = _sint(st)
         if sint is None:
             return []
-        nyquist = 0.5 / sint
+        factor = st.decimation.factor if st.decimation is not None and st.decimation.factor > 0 else 1
+        nyquist = 0.5 / sint / factor
         if fg >= nyquist:
             return [(WARNING, f"[stage {label}] StageGain:Frequency {fg:g} Hz is not below Nyquist {nyquist:g} Hz")]
     if fg == 0 and at_gain == 0:
@@ -267,7 +268,8 @@ def check_gain_frequency(st: Stage) -> _Result:
             value = _magnitude(st, freq) or 0.0
             return value / freq if displacement else value
 
-        reference = max(level(lo * math.exp(k * step)) for k in range(_PASSBAND_POINTS))
+        levels = (level(lo * math.exp(k * step)) for k in range(_PASSBAND_POINTS))
+        reference = max((x for x in levels if math.isfinite(x)), default=0.0)
         where = f"the peak between {lo:g} and {hi:g} Hz"
         at_level = level(fg)
     if at_level >= reference * _PASSBAND:

@@ -257,6 +257,14 @@ def test_fir_sum_of_huge_coefficients():
     assert [f.message for f in infinite if f.rule == 432] == ["[stage 03] FIR coefficients sum to nan, not 1"]
 
 
+def test_gain_frequency_of_a_decimating_stage_is_below_its_output_nyquist():
+    stage = fir(rate=1000.0, factor=10)
+    stage.gain = Gain(1.0, 200.0)  # below the input Nyquist of 500 Hz, above the output Nyquist of 50 Hz
+    assert messages(channel(sensor(), digitizer(), stage), 433) == [
+        "[stage 03] StageGain:Frequency 200 Hz is not below Nyquist 50 Hz"
+    ]
+
+
 def test_fir_sum_of_nan_coefficients():
     found_nan = violations(channel(sensor(), digitizer(), fir(coefficients=(math.nan, 0.5))))
     assert [f.message for f in found_nan if f.rule == 432] == ["[stage 03] FIR coefficients sum to nan, not 1"]
@@ -414,9 +422,20 @@ def test_command_line(capsys):
     assert main(["check", resp, "--ignore-warnings"]) == 0
     assert capsys.readouterr().out == "PASSED\n\n"
     assert main(["check", resp, "-c", "XX.*"]) == 0
-    assert capsys.readouterr().out == "PASSED\n\n"
+    captured = capsys.readouterr()
+    assert captured.out == "NO CHANNELS\n\n" and "no channels checked" in captured.err
     assert main(["check", str(RESPONSES / "real/RESP.IU.ANMO.00.BHZ"), "-c", "IU.ANMO.00.BH?"]) == 0
     assert capsys.readouterr().out == "PASSED\n\n"
+
+
+def test_command_line_names_each_of_several_files_on_stderr(capsys):
+    files = [str(RESPONSES / "synthetic/pz_hz_fir_odd.resp"), str(RESPONSES / "real/RESP.IU.ANMO.00.BHZ")]
+    assert main(["check", *files, "--ignore-warnings"]) == 0
+    captured = capsys.readouterr()
+    assert captured.out == "PASSED\n\nPASSED\n\n"
+    assert captured.err.splitlines() == [f"{files[0]}:", f"{files[1]}:"]
+    assert main(["check", files[0], "--ignore-warnings"]) == 0
+    assert capsys.readouterr().err == ""
 
 
 def test_command_line_unreadable_file(capsys, tmp_path):

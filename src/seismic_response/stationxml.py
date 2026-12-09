@@ -46,7 +46,12 @@ def looks_like_stationxml(text: Union[str, bytes]) -> bool:
     """True if the root element is ``FDSNStationXML`` (any namespace prefix).
 
     Any XML declaration, comments, processing instructions and DOCTYPE before it are skipped.
+    UTF-16 bytes are recognized by their byte order mark or a leading ``<`` code unit.
     """
+    if isinstance(text, bytes):
+        utf16 = _utf16_codec(text)
+        if utf16 is not None:
+            text = text[: 1 << 20].decode(utf16, errors="replace")
     if isinstance(text, bytes):
         prolog, root, pos = _PROLOG_RE_B, _ROOT_RE_B, 3 if text.startswith(b"\xef\xbb\xbf") else 0
     else:
@@ -54,6 +59,17 @@ def looks_like_stationxml(text: Union[str, bytes]) -> bool:
     while m := prolog.match(text, pos):
         pos = m.end()
     return root.match(text, pos) is not None
+
+
+def _utf16_codec(data: bytes) -> Optional[str]:
+    """The UTF-16 codec of ``data``, or ``None`` when it does not look like UTF-16."""
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return "utf-16"
+    if data.startswith(b"<\x00"):
+        return "utf-16-le"
+    if data.startswith(b"\x00<"):
+        return "utf-16-be"
+    return None
 
 
 def _local(tag: str) -> str:
@@ -292,12 +308,15 @@ def _fill_poles_zeros(stage: Stage, elem: ET.Element) -> None:
 
 
 def _indexed(elem: ET.Element, name: str, attr: str = "i", value: Callable[[ET.Element], Any] = _float) -> List[Any]:
-    """Values of the ``name`` children, ordered by their ``attr`` attribute (document order where it is absent)."""
-    items = []
-    for c in _children(elem, name):
-        idx = c.get(attr)
-        items.append((_int(idx, f"<{name}> {attr}") if idx is not None else len(items), value(c)))
-    return [v for _, v in sorted(items, key=lambda x: x[0])]
+    """Values of the ``name`` children, ordered by their ``attr`` attribute when every child has one.
+
+    Otherwise, and among equal attributes, the values are in document order.
+    """
+    children = _children(elem, name)
+    if not all(c.get(attr) is not None for c in children):
+        return [value(c) for c in children]
+    keys = [_int(c.get(attr), f"<{name}> {attr}") for c in children]
+    return [value(c) for _, c in sorted(zip(keys, children), key=lambda x: x[0])]
 
 
 def _fill_coefficients(stage: Stage, elem: ET.Element) -> None:

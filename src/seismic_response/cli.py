@@ -217,8 +217,8 @@ def _parse_time_of_day(text: str) -> Tuple[int, int, float]:
         hour = int(parts[0])
         minute = int(parts[1]) if len(parts) > 1 and parts[1] else 0
         second = float(parts[2]) if len(parts) > 2 and parts[2] else 0.0
-        if len(parts) > 3:
-            raise ValueError
+        if len(parts) > 3 or not (0 <= hour < 24 and 0 <= minute < 60 and 0 <= second < 61):
+            raise ValueError  # also NaN seconds
     except ValueError:
         raise _InputError(f"Cannot parse '{text}' as a time") from None
     return hour, minute, second
@@ -268,10 +268,12 @@ def parse_evalresp_args(argv: Sequence[str]) -> _Args:
             else:
                 setattr(a, name, True)
         elif name == "start_stage":
-            if not _is_int(value):
+            if not _is_int(value) or int(value) < 0:
                 raise _InputError(f"Cannot parse stage number '{value}'")
             a.start_stage = int(value)
             if i < len(rest) and _is_int(rest[i]):
+                if int(rest[i]) < 0:
+                    raise _InputError(f"Cannot parse stage number '{rest[i]}'")
                 a.stop_stage = int(rest[i])
                 i += 1
         elif name == "time":
@@ -300,6 +302,8 @@ def parse_evalresp_args(argv: Sequence[str]) -> _Args:
         tok = rest[i]
         i += 1
         if tok == "--":
+            for word in rest[i:]:
+                logging.getLogger("seismic_response").warning("Unrecognized parameter:  %s", word)
             break
         if not tok.startswith("-") or tok == "-":
             logging.getLogger("seismic_response").warning("Unrecognized parameter:  %s", tok)
@@ -538,7 +542,11 @@ def _rule_list(text: str) -> List[int]:
 
 
 def _cmd_check(args: argparse.Namespace) -> int:
-    """Rows as stationxml-validator writes them, sorted by rule and message, or ``PASSED``, per file."""
+    """Rows as stationxml-validator writes them, sorted by rule and message, or ``PASSED``, per file.
+
+    With several files, each file's name goes to stderr before its block. A file with no
+    channel to check prints ``NO CHANNELS``.
+    """
     import fnmatch
 
     from .checks import _report_rows, check_file
@@ -546,6 +554,8 @@ def _cmd_check(args: argparse.Namespace) -> int:
 
     status = EXIT_OK
     for path in args.files:
+        if len(args.files) > 1:
+            print(f"{path}:", file=sys.stderr, flush=True)
         try:
             checked = check_file(path, skip=args.ignore_rules)
         except (OSError, SeismicResponseError) as exc:
@@ -558,6 +568,10 @@ def _cmd_check(args: argparse.Namespace) -> int:
                 for ch, findings in checked
                 if any(fnmatch.fnmatchcase(ch.nslc, p) or fnmatch.fnmatchcase(ch.source_id, p) for p in args.channel)
             ]
+        if not checked:
+            print(f"seismic-response check: {path}: no channels checked", file=sys.stderr)
+            sys.stdout.write("NO CHANNELS\n\n")
+            continue
         rows = _report_rows(checked, args.ignore_warnings)
         for ch, f in rows:
             start, end = (format_report_time(t) for t in (ch.start_time, ch.end_time))

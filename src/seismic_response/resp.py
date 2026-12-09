@@ -81,7 +81,8 @@ def parse_resp_time(value: str) -> Optional[datetime]:
             if len(hms) > 2 and hms[2]:
                 second = float(hms[2])
         days = 366 if calendar.isleap(year) else 365
-        if not (1 <= jday <= days and 0 <= hour < 24 and 0 <= minute < 60 and 0 <= second < 61):
+        end_of_day = hour == 24 and minute == 0 and second == 0
+        if not (1 <= jday <= days and (0 <= hour < 24 or end_of_day) and 0 <= minute < 60 and 0 <= second < 61):
             raise ValueError("day or time of day out of range")
         base = datetime(year, 1, 1, tzinfo=timezone.utc)
         return base + timedelta(days=jday - 1, hours=hour, minutes=minute, seconds=second)

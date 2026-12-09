@@ -118,7 +118,9 @@ seismic-response check FILE... [-c CHANNEL] [--ignore-warnings] [--ignore-rules 
 ```
 
 prints the findings of each file as the CSV rows of `stationxml-validator` (unquoted, as it writes them), or
-`PASSED`; `-c` selects channels by an NSLC or Source ID glob. The exit status is 0 when the files were checked, and 1 when one could not be read.
+`PASSED`, or `NO CHANNELS` when no channel was checked; with several files, each file's name goes to stderr before
+its block. `-c` selects channels by an NSLC or Source ID glob. The exit status is 0 when the files were checked, and
+1 when one could not be read.
 
 ## StationXML validation
 

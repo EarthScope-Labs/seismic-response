@@ -20,6 +20,9 @@ _ISO_RE = re.compile(
 def parse_iso_time(value: str) -> datetime:
     """Parse an ISO 8601 date/time; naive values are taken to be UTC.
 
+    A leap second (``:60``) is the start of the next minute and ``24:00:00`` the start
+    of the next day.
+
     >>> parse_iso_time("2014-12-17T18:40:00").isoformat()
     '2014-12-17T18:40:00+00:00'
     >>> parse_iso_time("2014-12-17T18:40:00.5Z").microsecond
@@ -42,7 +45,12 @@ def parse_iso_time(value: str) -> datetime:
             digits = zone[1:].replace(":", "")
             offset = timedelta(hours=int(digits[:2]), minutes=int(digits[2:4] or 0))
             tz = timezone(sign * offset)
-        return datetime(year, month, day, hour, minute, second, microsecond, tzinfo=tz)
+        carry = timedelta()
+        if second == 60:
+            second, carry = 59, timedelta(seconds=1)
+        if hour == 24 and minute == second == microsecond == 0:
+            hour, carry = 0, timedelta(days=1)
+        return datetime(year, month, day, hour, minute, second, microsecond, tzinfo=tz) + carry
     except ValueError:  # field out of range, e.g. month 13 or offset +24:00
         raise ResponseParseError(f"Cannot parse time {value!r}") from None
 
