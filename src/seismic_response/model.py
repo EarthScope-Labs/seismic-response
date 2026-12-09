@@ -18,6 +18,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Iterable, List, Optional, Sequence, Tuple, Union
 
 from .errors import ResponseValueError
+from .timeutil import ensure_utc
 
 if TYPE_CHECKING:
     from .evaluate import ResponseResult
@@ -250,7 +251,7 @@ class Channel:
 
 
 def _fmt_time(t: Optional[datetime], none: str = "?") -> str:
-    return t.strftime("%Y-%m-%dT%H:%M:%SZ") if t is not None else none
+    return ensure_utc(t).strftime("%Y-%m-%dT%H:%M:%SZ") if t is not None else none
 
 
 def nslc_to_source_id(network: str = "", station: str = "", location: str = "", channel: str = "") -> str:

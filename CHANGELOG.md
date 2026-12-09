@@ -29,6 +29,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `seismic_response.stationxml.parse_channel`, which reads one StationXML `Channel` element
 - `seismic_response.evaluate.stage_response`, the response of one stage's filter as stated
 - `seismic_response.units.unit_symbol`
+- GUI option to interpolate response lists at the requested frequencies
+
+### Changed
+
+- Read `pyevalresp` options as evalresp does (`-units`, `--units=vel`, `-uvel`, unique prefixes, grouped
+  flags, `-S`, `-b`), and reject unknown or ambiguous options
+- Match any location for an empty or blank `pyevalresp -l` and `split_patterns` value, as evalresp does
+- Search `SEEDRESP` only for patterns with no match in the current directory, as evalresp does
+- Reject RESP blockettes with more rows than their count, or a negative count, as evalresp does
 
 ### Fixed
 
@@ -38,6 +47,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Match `[` and `]` literally in the GUI channel filter
 - Redraw the GUI plot when display options change
 - Raise an error instead of returning a flat response when only the stage-0 sensitivity is selected
+- Accept `pyevalresp -t` times with empty minute or second fields, such as `12:`
+- Trim spaces around `pyevalresp -l` list items and find RESP files for `-l --`
+- Keep each unannotated SAC PZ block's own CONSTANT, including when CONSTANT comes first
+- Order StationXML `Numerator` and `Denominator` coefficients by their `number` attribute
+- Raise `ResponseParseError` for StationXML with an unknown encoding and for RESP decimation factors
+  or offsets that are not finite
+- Reject RESP times with an out-of-range day of year or time of day
+- Show `Channel` epoch times in UTC
+- Default the GUI polynomial (B62) input value to 0, as the library and evalresp do
 - Warn when the total sensitivity is requested but the response has none
 - Match the empty location code when selecting with `--`
 

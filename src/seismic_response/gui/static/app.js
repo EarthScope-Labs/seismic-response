@@ -213,6 +213,7 @@ async function clearResponses() {
   catch (e) { setMsg($('loadMsg'), 'Could not clear: ' + e.message, 'error'); return; }
   $('clearBtn').disabled = true;
   S.seq++; // drop any evaluation still in flight
+  V.seq++; // and any validation, whose load numbers restart
   S.channels = []; S.cur = null; S.last = null; S.request = null; S.results = [];
   S.checked.clear();
   S.expanded.clear();
@@ -643,6 +644,7 @@ function buildRequest() {
     unit: $('unit').value,
     total_sensitivity: $('totalSens').checked,
     estimated_delay: $('estDelay').checked,
+    interpolate_list: $('interpList').checked,
     b62_x: Number($('b62x').value) || 0,
     per_stage: $('perStage').checked,
     exclude_stages: [...S.excluded],
@@ -1312,7 +1314,7 @@ function wire() {
   });
 
   for (const id of ['fMin', 'fMax']) $(id).addEventListener('input', () => { S.freqTouched = true; });
-  for (const id of ['fMin', 'fMax', 'fN', 'unit', 'perStage', 'unwrap', 'totalSens', 'estDelay', 'b62x']) {
+  for (const id of ['fMin', 'fMax', 'fN', 'unit', 'perStage', 'unwrap', 'totalSens', 'estDelay', 'interpList', 'b62x']) {
     $(id).addEventListener('input', recompute);
     $(id).addEventListener('change', recompute);
   }

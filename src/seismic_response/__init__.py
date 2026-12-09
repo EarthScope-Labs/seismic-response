@@ -16,7 +16,7 @@ Python, so they also run under Pyodide.  StationXML validation (:func:`validate_
 needs the stationxml-validator package: ``pip install 'seismic-response[validation]'``.
 """
 
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 
 from pathlib import Path
 from typing import Any, Iterable, List, Union

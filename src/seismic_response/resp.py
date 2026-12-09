@@ -17,6 +17,8 @@ references (blockette 60 and the blockette 4x lookups) are not supported.
 
 from __future__ import annotations
 
+import calendar
+import math
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Dict, List, Optional, Tuple
@@ -78,6 +80,9 @@ def parse_resp_time(value: str) -> Optional[datetime]:
                 minute = int(hms[1])
             if len(hms) > 2 and hms[2]:
                 second = float(hms[2])
+        days = 366 if calendar.isleap(year) else 365
+        if not (1 <= jday <= days and 0 <= hour < 24 and 0 <= minute < 60 and 0 <= second < 61):
+            raise ValueError("day or time of day out of range")
         base = datetime(year, 1, 1, tzinfo=timezone.utc)
         return base + timedelta(days=jday - 1, hours=hour, minutes=minute, seconds=second)
     except (ValueError, IndexError, OverflowError) as exc:
@@ -227,8 +232,8 @@ def _apply_block(chan: Channel, b: _Block) -> None:
     if n == 57:
         stage.decimation = Decimation(
             input_sample_rate=b.number_value(4, float),
-            factor=int(b.number_value(5, float)),
-            offset=int(b.number_value(6, float)),
+            factor=_whole(b, 5, "decimation factor"),
+            offset=_whole(b, 6, "decimation offset"),
             estimated_delay=b.number_value(7, float),
             correction_applied=b.number_value(8, float),
         )
@@ -240,6 +245,14 @@ def _apply_block(chan: Channel, b: _Block) -> None:
 
     new_filter, in_units, out_units = _build_filter(b)
     _attach_filter(stage, new_filter, in_units, out_units, b)
+
+
+def _whole(b: _Block, field: int, what: str) -> int:
+    """A field holding an integer, possibly written as a float."""
+    value = b.number_value(field, float)
+    if not math.isfinite(value):
+        raise ResponseParseError(f"RESP line {b.line_no}: {what} {value} is not a number")
+    return int(value)
 
 
 def _build_filter(b: _Block) -> Tuple[object, Optional[str], Optional[str]]:
@@ -288,14 +301,9 @@ def _build_filter(b: _Block) -> Tuple[object, Optional[str], Optional[str]]:
         return IIRCoefficients(numerators, denominators), in_units, out_units
 
     if n == 55:
-        count = b.number_value(6, int)
-        rows = b.rows(7)
-        if len(rows) < count:
-            raise ResponseParseError(
-                f"RESP line {b.line_no}: response list declares {count} responses but has {len(rows)}"
-            )
+        rows = _counted_rows(b, 7, b.number_value(6, int), "response")
         freqs, amps, phases = [], [], []
-        for row in rows[:count]:
+        for row in rows:
             # Rows are "i freq amp amp_err phase phase_err" or without the leading index
             offset = len(row) - 5
             if offset not in (0, 1):
@@ -344,12 +352,19 @@ def _type_code(b: _Block) -> str:
     return text.split()[0] if text.split() else ""
 
 
-def _complex_rows(b: _Block, field: int, count: int, what: str) -> List[complex]:
+def _counted_rows(b: _Block, field: int, count: int, what: str) -> List[List[str]]:
+    """The rows of ``field``, which must number exactly ``count``."""
+    if count < 0:
+        raise ResponseParseError(f"RESP line {b.line_no}: negative number of {what}s ({count})")
     rows = b.rows(field)
-    if len(rows) < count:
+    if len(rows) != count:
         raise ResponseParseError(f"RESP line {b.line_no}: {count} {what}s declared but {len(rows)} found")
+    return rows
+
+
+def _complex_rows(b: _Block, field: int, count: int, what: str) -> List[complex]:
     out = []
-    for row in rows[:count]:
+    for row in _counted_rows(b, field, count, what):
         try:
             out.append(complex(float(row[1]), float(row[2])))
         except (ValueError, IndexError):
@@ -358,11 +373,9 @@ def _complex_rows(b: _Block, field: int, count: int, what: str) -> List[complex]
 
 
 def _real_rows(b: _Block, field: int, count: int, what: str) -> List[float]:
-    rows = b.rows(field)
-    if len(rows) < count:
-        raise ResponseParseError(f"RESP line {b.line_no}: {count} {what}s declared but {len(rows)} found")
+    rows = _counted_rows(b, field, count, what)
     try:
-        return [float(r[1]) for r in rows[:count]]
+        return [float(r[1]) for r in rows]
     except (ValueError, IndexError):
         raise ResponseParseError(f"RESP line {b.line_no}: bad {what} line") from None
 

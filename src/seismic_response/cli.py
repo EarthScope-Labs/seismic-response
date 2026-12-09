@@ -29,7 +29,7 @@ from . import __version__, parse_response
 from .errors import ResponseParseError, ResponseValueError, SeismicResponseError
 from .evaluate import evaluate, generate_frequencies
 from .output import OUTPUT_FORMATS, describe, render
-from .selection import _select, split_patterns
+from .selection import _location_pattern, _select, split_patterns
 
 # Exit codes follow evalresp's error enumeration
 EXIT_OK = 0
@@ -172,51 +172,51 @@ class _Args:
         self.xml = False
 
 
-_VALUE_OPTIONS = {
-    "-f": "file",
-    "--file": "file",
-    "-u": "unit",
-    "--units": "unit",
-    "-t": "time",
-    "--time": "time",
-    "-s": "spacing",
-    "--spacing": "spacing",
-    "-n": "network",
-    "--network": "network",
-    "-l": "location",
-    "--location": "location",
-    "-r": "format",
-    "--response": "format",
-    "-b62_x": "b62_x",
-    "--b62_x": "b62_x",
+# evalresp's options, parsed as getopt_long_only does: long name -> (_Args attribute, takes a value)
+_LONG_OPTIONS = {
+    "file": ("file", True),
+    "units": ("unit", True),
+    "time": ("time", True),
+    "spacing": ("spacing", True),
+    "network": ("network", True),
+    "location": ("location", True),
+    "response": ("format", True),
+    "stage": ("start_stage", True),
+    "stdio": ("stdio", False),
+    "use-estimated-delay": ("estimated_delay", False),
+    "use-delay": ("estimated_delay", False),
+    "il": ("interpolate", False),
+    "ii": ("interpolate", False),
+    "unwrap": ("unwrap", False),
+    "ts": ("total_sensitivity", False),
+    "b62_x": ("b62_x", True),
+    "verbose": ("verbose", False),
+    "xml": ("xml", False),
 }
-_FLAG_OPTIONS = {
-    "-stdio": "stdio",
-    "--stdio": "stdio",
-    "-use-estimated-delay": "estimated_delay",
-    "--use-estimated-delay": "estimated_delay",
-    "-use-delay": "estimated_delay",
-    "--use-delay": "estimated_delay",
-    "-il": "interpolate",
-    "--il": "interpolate",
-    "-ii": "interpolate",
-    "--ii": "interpolate",
-    "-unwrap": "unwrap",
-    "--unwrap": "unwrap",
-    "-ts": "total_sensitivity",
-    "--ts": "total_sensitivity",
-    "-x": "xml",
-    "--xml": "xml",
+# Short options (getopt string ":f:u:t:s:n:l:r:S:Ub:vx")
+_SHORT_OPTIONS = {
+    "f": ("file", True),
+    "u": ("unit", True),
+    "t": ("time", True),
+    "s": ("spacing", True),
+    "n": ("network", True),
+    "l": ("location", True),
+    "r": ("format", True),
+    "S": ("start_stage", True),
+    "U": ("estimated_delay", False),
+    "b": ("b62_x", True),
+    "v": ("verbose", False),
+    "x": ("xml", False),
 }
 
 
 def _parse_time_of_day(text: str) -> Tuple[int, int, float]:
-    """``hh[:mm[:ss[.sss]]]`` as accepted by evalresp."""
+    """``hh[:mm[:ss[.sss]]]`` as accepted by evalresp (an empty minute or second field is 0)."""
     parts = text.split(":")
     try:
         hour = int(parts[0])
-        minute = int(parts[1]) if len(parts) > 1 else 0
-        second = float(parts[2]) if len(parts) > 2 else 0.0
+        minute = int(parts[1]) if len(parts) > 1 and parts[1] else 0
+        second = float(parts[2]) if len(parts) > 2 and parts[2] else 0.0
         if len(parts) > 3:
             raise ValueError
     except ValueError:
@@ -250,51 +250,89 @@ def parse_evalresp_args(argv: Sequence[str]) -> _Args:
         logging.getLogger("seismic_response").warning("Unrecognized parameter:  %s", extra)
 
     i = 0
-    while i < len(rest):
-        tok = rest[i]
+
+    def take_value(label: str, attached: Optional[str]) -> str:
+        nonlocal i
+        if attached is not None:
+            return attached
+        if i >= len(rest):
+            raise _InputError(f"Missing argument for option '{label}'")
         i += 1
-        if tok in ("-v", "--verbose"):
-            a.verbose += 1
-        elif tok in ("-vv",):
-            a.verbose += 2
-        elif tok in ("-stage", "--stage"):
-            if i >= len(rest) or not _is_int(rest[i]):
-                raise _InputError("Missing argument for option 'stage'")
-            a.start_stage = int(rest[i])
-            i += 1
+        return rest[i - 1]
+
+    def apply(name: str, value: Optional[str]) -> None:
+        nonlocal i
+        if value is None:
+            if name == "verbose":
+                a.verbose += 1
+            else:
+                setattr(a, name, True)
+        elif name == "start_stage":
+            if not _is_int(value):
+                raise _InputError(f"Cannot parse stage number '{value}'")
+            a.start_stage = int(value)
             if i < len(rest) and _is_int(rest[i]):
                 a.stop_stage = int(rest[i])
                 i += 1
-        elif tok in _FLAG_OPTIONS:
-            setattr(a, _FLAG_OPTIONS[tok], True)
-        elif tok in _VALUE_OPTIONS:
-            if i >= len(rest):
-                raise _InputError(f"Missing argument for option '{tok.lstrip('-')}'")
-            name, value = _VALUE_OPTIONS[tok], rest[i]
-            i += 1
-            if name == "time":
-                a.time = _parse_time_of_day(value)
-            elif name == "b62_x":
-                try:
-                    a.b62_x = float(value)
-                except ValueError:
-                    raise _InputError(f"Cannot parse block 62 x value '{value}'") from None
-            elif name == "unit":
-                if value.lower() not in ("def", "dis", "vel", "acc"):
-                    raise _InputError(f"Could not match '{value}' for output unit")
-                a.unit = value.lower()
-            elif name == "spacing":
-                if value.lower() not in ("log", "lin"):
-                    raise _InputError(f"Could not match '{value}' for frequency spacing")
-                a.spacing = value.lower()
-            elif name == "format":
-                if value.lower() not in OUTPUT_FORMATS:
-                    raise _InputError(f"Could not match '{value}' for file format")
-                a.format = value.lower()
-            else:
-                setattr(a, name, value)
+        elif name == "time":
+            a.time = _parse_time_of_day(value)
+        elif name == "b62_x":
+            try:
+                a.b62_x = float(value)
+            except ValueError:
+                raise _InputError(f"Cannot parse block 62 x value '{value}'") from None
+        elif name == "unit":
+            if value.lower() not in ("def", "dis", "vel", "acc"):
+                raise _InputError(f"Could not match '{value}' for output unit")
+            a.unit = value.lower()
+        elif name == "spacing":
+            if value.lower() not in ("log", "lin"):
+                raise _InputError(f"Could not match '{value}' for frequency spacing")
+            a.spacing = value.lower()
+        elif name == "format":
+            if value.lower() not in OUTPUT_FORMATS:
+                raise _InputError(f"Could not match '{value}' for file format")
+            a.format = value.lower()
         else:
-            logging.getLogger("seismic_response").warning("Unrecognized option: %s", tok)
+            setattr(a, name, value)
+
+    while i < len(rest):
+        tok = rest[i]
+        i += 1
+        if tok == "--":
+            break
+        if not tok.startswith("-") or tok == "-":
+            logging.getLogger("seismic_response").warning("Unrecognized parameter:  %s", tok)
+            continue
+        body = tok[2:] if tok.startswith("--") else tok[1:]
+        if not tok.startswith("--") and body[:1] in _SHORT_OPTIONS and body[1:2] in ("", "="):
+            match = None  # "-u" and "-u=..." are short options
+        else:
+            key, eq, attached = body.partition("=")
+            if key in _LONG_OPTIONS:
+                matches = [key]
+            else:
+                matches = [n for n in _LONG_OPTIONS if n.startswith(key)] if key else []
+            if len(matches) > 1:
+                raise _InputError(f"Ambiguous option: {tok}")
+            match = matches[0] if matches else None
+            if match is None and tok.startswith("--"):
+                raise _InputError(f"Unrecognized option: {tok}")
+        if match is not None:
+            name, takes_value = _LONG_OPTIONS[match]
+            if not takes_value and eq:
+                raise _InputError(f"Option '{match}' does not take an argument")
+            apply(name, take_value(match, attached if eq else None) if takes_value else None)
+            continue
+        # Short options: grouped flags, the last of which may take the rest of the token or the next one
+        for k, c in enumerate(body):
+            if c not in _SHORT_OPTIONS:
+                raise _InputError(f"Unrecognized option: {tok}")
+            name, takes_value = _SHORT_OPTIONS[c]
+            if takes_value:
+                apply(name, take_value(c, body[k + 1 :] or None))
+                break
+            apply(name, None)
     return a
 
 
@@ -304,40 +342,42 @@ def parse_evalresp_args(argv: Sequence[str]) -> _Args:
 def _find_files(file_arg: Optional[str], sncls) -> List[str]:
     """Locate input files like evalresp: a file, a directory of RESP.* files, or the cwd."""
     if file_arg:
-        if os.path.isdir(file_arg):
-            dirs = [file_arg]
-        else:
+        if not os.path.isdir(file_arg):
             return [file_arg]
+        dirs = [file_arg]
     else:
+        # SEEDRESP is searched only for patterns with no match in the current directory
         dirs = ["."]
         seedresp = os.environ.get("SEEDRESP")
-        if seedresp:
+        if seedresp and os.path.isdir(seedresp) and os.path.realpath(seedresp) != os.path.realpath("."):
             dirs.append(seedresp)
+
+    def first_match(name: str) -> List[str]:
+        for d in dirs:
+            names = sorted(glob.glob(os.path.join(d, name)))
+            if names:
+                return names
+        return []
 
     found: List[str] = []
     for net, sta, loc, cha in sncls:
         loc_wild = loc in ("*", "??")
-        for d in dirs:
-            names = sorted(glob.glob(os.path.join(d, f"RESP.{net}.{sta}.{'*' if loc_wild else loc}.{cha}")))
-            if not names and loc_wild:
-                names = sorted(glob.glob(os.path.join(d, f"RESP.{net}.{sta}.{cha}")))
-            if not names:
-                logging.getLogger("seismic_response").warning(
-                    "no files match '%s'", os.path.join(d, f"RESP.{net}.{sta}.{loc}.{cha}")
-                )
-            for n in names:
-                if n not in found:
-                    found.append(n)
+        names = first_match(f"RESP.{net}.{sta}.{'*' if loc_wild else _location_pattern(loc)}.{cha}")
+        if not names and loc_wild:
+            names = first_match(f"RESP.{net}.{sta}.{cha}")
+        if not names:
+            tried = " or ".join(f"'{os.path.join(d, f'RESP.{net}.{sta}.{loc}.{cha}')}'" for d in dirs)
+            logging.getLogger("seismic_response").warning("no files match %s", tried)
+        for n in names:
+            if n not in found:
+                found.append(n)
     return found
 
 
 def _build_sncls(a: _Args):
     stations = split_patterns(a.stations)
     channels = split_patterns(a.channels)
-    if a.location is None:
-        locations = ["*"]
-    else:
-        locations = a.location.split(",") if a.location != "" else [""]
+    locations = split_patterns(a.location)
     net = a.network if a.network is not None else "*"
     return [(net, sta, loc, cha) for sta, loc, cha in itertools.product(stations, locations, channels)]
 

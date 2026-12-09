@@ -156,7 +156,8 @@
       <label class="check"><input type="checkbox" id="showPoints"> Show measurement points</label>
       <label class="check"><input type="checkbox" id="totalSens"> Use reported total sensitivity</label>
       <label class="check"><input type="checkbox" id="estDelay"> Use estimated delay (asymmetric FIR)</label>
-      <label>Polynomial (B62) input value <input id="b62x" type="number" value="1" step="any"></label>
+      <label class="check"><input type="checkbox" id="interpList"> Interpolate response lists</label>
+      <label>Polynomial (B62) input value <input id="b62x" type="number" value="0" step="any"></label>
     </section>
   </aside>
 </main>
@@ -201,7 +202,7 @@
       <dd>Minimum and maximum in Hz, number of points (1–20000), and log or linear spacing. Log spacing needs
         values above zero. Until you edit the range, the maximum is 1.1 × the channel's Nyquist frequency. A
         response with a response list in an evaluated stage uses the list's frequencies, or interpolates the list
-        at these with the interpolate option.</dd>
+        at these with <em>Interpolate response lists</em>.</dd>
     </dl>
 
     <h3>Options</h3>
@@ -231,9 +232,13 @@
       <dd>For asymmetric FIR stages, applies the stage's estimated delay as the time shift instead of the
         correction applied minus the filter's calculated delay. Same as evalresp
         <code>-use-estimated-delay</code>.</dd>
+      <dt>Interpolate response lists</dt>
+      <dd>Spline-interpolates each response list (blockette 55) at the requested frequencies, dropping those
+        outside the list's range, instead of using the listed frequencies. Same as evalresp
+        <code>-il</code>.</dd>
       <dt>Polynomial (B62) input value</dt>
-      <dd>The input value at which a polynomial (blockette 62) response is evaluated. Must be above zero;
-        ignored for other response types.</dd>
+      <dd>The input value at which a polynomial (blockette 62) response is evaluated, 0 by default; any value
+        is allowed. Ignored for other response types.</dd>
     </dl>
 
     <h3>Reading the results</h3>

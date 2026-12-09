@@ -1,6 +1,7 @@
 """The evalresp compatible command line."""
 
 import io
+import os
 import sys
 from pathlib import Path
 
@@ -170,6 +171,103 @@ def test_parse_args_handles_negative_numbers_and_stage_ranges():
     b = cli.parse_evalresp_args(["S", "C", "2000", "1", "-stage", "3", "-u", "acc"])
     assert (b.start_stage, b.stop_stage, b.unit) == (3, None, "acc")
     assert b.maxfreq == b.minfreq == 1.0 and b.nfreq == 1  # evalresp defaults
+
+
+POS = ["S", "C", "2000", "1"]
+
+
+@pytest.mark.parametrize(
+    "opts, attr, value",
+    [
+        (["-u", "dis"], "unit", "dis"),
+        (["-units", "dis"], "unit", "dis"),
+        (["--units", "dis"], "unit", "dis"),
+        (["--units=dis"], "unit", "dis"),
+        (["-units=dis"], "unit", "dis"),
+        (["-uni", "dis"], "unit", "dis"),  # unique prefix
+        (["-udis"], "unit", "dis"),  # value attached to a short option
+        (["-rcs"], "format", "cs"),
+        (["-resp", "cs"], "format", "cs"),
+        (["-S", "2"], "start_stage", 2),
+        (["-S2"], "start_stage", 2),
+        (["-sta", "2"], "start_stage", 2),
+        (["-stage=2"], "start_stage", 2),
+        (["-b", "2"], "b62_x", 2.0),
+        (["-b62", "2"], "b62_x", 2.0),
+        (["-b62_x=2"], "b62_x", 2.0),
+        (["-unw"], "unwrap", True),
+        (["-U"], "estimated_delay", True),
+        (["-use-delay"], "estimated_delay", True),
+        (["-vx"], "xml", True),
+        (["-xml"], "xml", True),
+        (["-ts"], "total_sensitivity", True),
+        (["-ii"], "interpolate", True),
+        (["-slin"], "spacing", "lin"),
+        (["-sp", "lin"], "spacing", "lin"),
+        (["-ti", "12:"], "time", (12, 0, 0.0)),
+        (["-t", "12::30"], "time", (12, 0, 30.0)),
+        (["-l", "-u"], "location", "-u"),  # a value is the next word, even one starting with '-'
+        (["-u", "dis", "--", "-zz"], "unit", "dis"),  # '--' ends the options
+    ],
+)
+def test_parse_args_accepts_getopt_long_only_forms(opts, attr, value):
+    assert getattr(cli.parse_evalresp_args([*POS, *opts]), attr) == value
+
+
+def test_parse_args_counts_grouped_verbose_flags():
+    assert cli.parse_evalresp_args([*POS, "-vv", "-verbose"]).verbose == 3
+    a = cli.parse_evalresp_args([*POS, "-S", "2", "4"])
+    assert (a.start_stage, a.stop_stage) == (2, 4)
+
+
+@pytest.mark.parametrize(
+    "opts, message",
+    [
+        (["-zz"], "Unrecognized option: -zz"),
+        (["--u", "dis"], "Ambiguous option: --u"),
+        (["-un", "dis"], "Ambiguous option: -un"),  # units, unwrap
+        (["-st", "1"], "Ambiguous option: -st"),  # stage, stdio
+        (["-i"], "Ambiguous option: -i"),  # il, ii
+        (["-unwrap=1"], "does not take an argument"),
+        (["-u=dis"], "Could not match '=dis'"),  # short option with the value '=dis', as evalresp
+        (["-u"], "Missing argument for option 'u'"),
+        (["-units"], "Missing argument for option 'units'"),
+        (["-u", "-ts"], "Could not match '-ts'"),
+    ],
+)
+def test_parse_args_rejects_unknown_ambiguous_and_incomplete_options(opts, message):
+    with pytest.raises(cli._InputError, match=message):
+        cli.parse_evalresp_args([*POS, *opts])
+
+
+def test_unknown_option_exits_with_usage(run):
+    rc, out, err = run(*BASE, "-f", ANMO, "-zz")
+    assert rc == 3 and "Unrecognized option: -zz" in err and "USAGE:" in err
+
+
+@pytest.mark.parametrize("location", ["", "  ", "??", "*", "00, 10", " 00"])
+def test_blank_or_wild_location_lists_match_like_evalresp(run, location):
+    assert run(*BASE, "-f", ANMO, "-l", location, "-r", "fap")[0] == 0
+    assert (run.dir / "FAP.IU.ANMO.00.BHZ").exists()
+
+
+def test_empty_location_code_is_dashes(run):
+    attu = str(DATA / "real" / "RESP.IM.ATTU..BHE")
+    assert run("ATTU", "BHE", "2010", "1", "1", "1", "1", "-f", attu, "-l", "--", "-r", "fap")[0] == 0
+    assert (run.dir / "FAP.IM.ATTU..BHE").exists()
+    assert run(*BASE, "-f", ANMO, "-l", "--", "-r", "cs")[0] == 0
+    assert not list(run.dir.glob("SPECTRA.*"))
+
+
+def test_seedresp_is_searched_only_without_a_local_match(run, tmp_path_factory, monkeypatch):
+    seed = tmp_path_factory.mktemp("seedresp")
+    attu = DATA / "real" / "RESP.IM.ATTU..BHE"
+    (run.dir / "RESP.IU.ANMO.00.BHZ").write_bytes(Path(ANMO).read_bytes())
+    for src in (Path(ANMO), attu):
+        (seed / src.name).write_bytes(src.read_bytes())
+    monkeypatch.setenv("SEEDRESP", str(seed))
+    found = cli._find_files(None, [("*", "ANMO", "*", "BHZ"), ("*", "ATTU", "*", "BHE")])
+    assert found == [os.path.join(".", "RESP.IU.ANMO.00.BHZ"), str(seed / attu.name)]
 
 
 def test_umbrella_command_info_and_evalresp_passthrough(run, capsys):

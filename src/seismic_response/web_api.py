@@ -195,6 +195,7 @@ def _compute(req: Any):
         use_estimated_delay=bool(req.get("estimated_delay", False)),
         b62_x=float(req.get("b62_x", 0.0)),
         per_stage=bool(req.get("per_stage", False)),
+        interpolate_list=bool(req.get("interpolate_list", False)),
         exclude_stages=[int(x) for x in exclude] or None,
     )
 

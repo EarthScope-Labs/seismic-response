@@ -73,11 +73,18 @@ pyevalresp KONO BHN,BHE 1992 1 0.001 10 100 -f resp_dir -t 12:31:04 -v
 cat station.xml | pyevalresp '*' 'BH?' 2020 5 0.01 10 50 -stdio -x
 ```
 
-Run `pyevalresp` without arguments for the full option list. Differences from the C program:
-messages go to stderr and a request matching no channel prints a warning. Also, `-u` defaults to `def`
-(the units documented in the response) rather than evalresp's `vel`; pass `-u vel` to get evalresp's
-behavior. A response whose input units are not ground motion (pressure, counts, none documented, ...)
-therefore evaluates with no `-u`, where evalresp fails and asks for `-u def`.
+Run `pyevalresp` without arguments for the full option list. Options are read as evalresp reads them
+(`getopt_long_only`): `-units vel`, `--units=vel`, `-uvel`, unique prefixes such as `-unw`, and grouped
+flags such as `-vx` all work. An empty location list (`-l ''`) matches any location; `-l --` selects the
+empty location code. Differences from the C program:
+- `-u` defaults to `def` (the units documented in the response) rather than evalresp's `vel`; pass
+  `-u vel` to get evalresp's behavior. A response whose input units are not ground motion (pressure,
+  counts, none documented, ...) therefore evaluates with no `-u`, where evalresp fails and asks for
+  `-u def`.
+- An unknown or ambiguous option is an error, which evalresp only warns about.
+- When some channels fail to evaluate, the others are still written; evalresp then writes nothing. The
+  exit code reports the failure either way.
+- Messages go to stderr.
 
 `seismic-response` is the umbrella command: `seismic-response info FILE [-s]` lists channels and stages,
 `seismic-response evalresp ...` is `pyevalresp`, `seismic-response check FILE...` runs the

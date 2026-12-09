@@ -179,8 +179,11 @@ def serve(
             return 2
         res = json.loads(web_api.load(Path(name).name, data))  # type: ignore[arg-type]
         if not res.get("ok"):
-            print(f"error: {name}: {res.get('error')}", file=sys.stderr)
-            return 5
+            if "load" not in res:
+                print(f"error: {name}: {res.get('error')}", file=sys.stderr)
+                return 5
+            # StationXML whose responses cannot be read is kept for validation, as when dropped on the page
+            print(f"warning: {name}: {res.get('error')}", file=sys.stderr)
 
     server_class = _Server
     if host == "::1":

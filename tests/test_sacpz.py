@@ -103,6 +103,20 @@ def test_several_unannotated_blocks_split_on_repeated_keywords():
     assert len(parse_sacpz("POLES 1\n-1 0\nCONSTANT 1\nPOLES 1\n-2 0\nCONSTANT 3\n")) == 2
 
 
+@pytest.mark.parametrize(
+    "text",
+    [
+        "CONSTANT 5\nZEROS 0\nPOLES 1\n-1 0\nCONSTANT 7\nZEROS 0\nPOLES 1\n-2 0\n",  # CONSTANT first
+        "ZEROS 0\nPOLES 1\n-1 0\nCONSTANT 5\nZEROS 0\nPOLES 1\n-2 0\nCONSTANT 7\n",
+    ],
+)
+def test_each_unannotated_block_keeps_its_constant(text):
+    first, second = parse_sacpz(text)
+    # the gain at 1 Hz is CONSTANT / |2*pi*i - p|
+    assert first.stage(1).gain.value == pytest.approx(5 / abs(complex(1, 2 * math.pi)))
+    assert second.stage(1).gain.value == pytest.approx(7 / abs(complex(2, 2 * math.pi)))
+
+
 def test_format_detection():
     text = PFO.read_text()
     assert looks_like_sacpz(text) and looks_like_sacpz(text.encode())

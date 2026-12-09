@@ -134,6 +134,8 @@ def parse_sacpz(content: Union[str, bytes], origin: str = "") -> List[Channel]:
             block.current = keyword
             block.has_data = True
         elif keyword == "CONSTANT":
+            if block.constant is not None:  # a repeated CONSTANT starts the next (unannotated) block
+                finish(line_no)
             try:
                 block.constant = _float(tokens[1])
             except (IndexError, ValueError):

@@ -78,6 +78,16 @@ def test_per_stage_unwrap_and_stage_range():
     assert [s["selected"] for s in res["info"]["stages"]][:3] == [True, True, False]
 
 
+def test_response_lists_are_interpolated_on_request():
+    web_api.load("station-list.xml", (DATA / "evalresp" / "station-list.xml").read_bytes())
+    freqs = {"min": 0.1, "max": 1, "count": 5, "spacing": "log"}
+    listed = json.loads(web_api.evaluate_response(request(frequencies=freqs, unit="def")))
+    interpolated = json.loads(web_api.evaluate_response(request(frequencies=freqs, unit="def", interpolate_list=True)))
+    assert listed["ok"] and interpolated["ok"]
+    assert listed["frequencies"] != interpolated["frequencies"]
+    assert interpolated["frequencies"] == pytest.approx([0.1, 0.1778279, 0.3162278, 0.5623413, 1.0])
+
+
 def test_errors_are_returned_not_raised():
     web_api.load("x", ANMO)
     bad = json.loads(web_api.evaluate_response(request(unit="parsecs")))
@@ -362,6 +372,18 @@ def test_server_reports_unusable_ports(live_server, capsys):
     if sys.platform != "win32":  # SO_REUSEADDR lets Windows bind a port in use
         assert server.serve(port=live_server, open_browser=False) == 2
     assert "cannot listen" in capsys.readouterr().err
+
+
+def test_server_starts_with_stationxml_it_can_only_validate(tmp_path, capsys):
+    xml = tmp_path / "empty.xml"
+    xml.write_text('<FDSNStationXML xmlns="http://www.fdsn.org/xml/station/1"/>')
+    assert server.serve(port=70000, open_browser=False, files=[str(xml)]) == 2  # loaded, then the port fails
+    err = capsys.readouterr().err
+    assert "warning:" in err and "No Channel" in err and "cannot listen" in err
+    assert [s["name"] for s in json.loads(web_api.sources())] == ["empty.xml"]
+    resp = tmp_path / "bad.resp"
+    resp.write_text("# not a response\n")
+    assert server.serve(port=70000, open_browser=False, files=[str(resp)]) == 5
 
 
 def test_server_refuses_to_bind_to_public_interfaces(capsys):

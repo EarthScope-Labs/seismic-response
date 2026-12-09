@@ -149,7 +149,7 @@ def parse_stationxml(source: Union[str, bytes], origin: str = "") -> List[Channe
             elif tag == "Channel":
                 channels.append(_build_channel(elem, network, station, origin))
                 elem.clear()
-    except ET.ParseError as exc:
+    except (ET.ParseError, LookupError) as exc:  # LookupError: unknown declared encoding
         raise ResponseParseError(f"Invalid XML: {exc}") from None
 
     if not channels:
@@ -161,7 +161,7 @@ def parse_channel(data: bytes, network: str, station: str, origin: str = "") -> 
     """Parse one serialized ``Channel`` element of the given network and station."""
     try:
         elem = ET.fromstring(data)
-    except ET.ParseError as exc:
+    except (ET.ParseError, LookupError) as exc:
         raise ResponseParseError(f"Invalid XML: {exc}") from None
     return _build_channel(elem, network, station, origin)
 
@@ -308,8 +308,8 @@ def _fill_coefficients(stage: Stage, elem: ET.Element) -> None:
             f"unsupported coefficient transfer function type {ttype!r}; "
             "analog filters should be given as poles and zeros"
         )
-    numerators = _indexed(elem, "Numerator")
-    denominators = _indexed(elem, "Denominator")
+    numerators = _indexed(elem, "Numerator", "number")
+    denominators = _indexed(elem, "Denominator", "number")
     if denominators:
         stage.filter = IIRCoefficients(numerators, denominators)
     else:

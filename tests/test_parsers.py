@@ -44,8 +44,15 @@ def test_resp_time_formats():
     assert parse_resp_time("2001,001,00:00:00.5") == datetime(2001, 1, 1, 0, 0, 0, 500000, tzinfo=UTC)
     assert parse_resp_time("No Ending Time") is None
     assert parse_resp_time("") is None
+    assert parse_resp_time("2020,366") == datetime(2020, 12, 31, tzinfo=UTC)
     with pytest.raises(ValueError):
         parse_resp_time("garbage,x")
+
+
+@pytest.mark.parametrize("value", ["2020,0", "2020,367", "2021,366", "2020,400,25:00:00", "2020,1,24", "2020,1,0:60"])
+def test_resp_time_out_of_range(value):
+    with pytest.raises(sr.ResponseParseError):
+        parse_resp_time(value)
 
 
 RESP_MIN = """#
@@ -144,6 +151,32 @@ def test_resp_response_list_rows_with_and_without_index():
             ),
             "declared",
         ),
+        (
+            lambda t: t.replace(
+                "B053F14     Number of poles:                       1\n",
+                "B053F14     Number of poles:                       0\n",
+            ),
+            "0 poles declared but 1 found",
+        ),
+        (
+            lambda t: t.replace(
+                "B053F09     Number of zeroes:                      0\n",
+                "B053F09     Number of zeroes:                      -1\n",
+            ),
+            "negative number of zeros",
+        ),
+        (
+            lambda t: (
+                t
+                + "B057F03     Stage sequence number:                 1\n"
+                + "B057F04     Input sample rate:                     1.0\n"
+                + "B057F05     Decimation factor:                     inf\n"
+                + "B057F06     Decimation offset:                     0\n"
+                + "B057F07     Estimated delay (seconds):             0.0\n"
+                + "B057F08     Correction applied (seconds):          0.0\n"
+            ),
+            "decimation factor inf is not a number",
+        ),
         (lambda t: t.replace("A [Laplace", "Q [Laplace"), "unsupported"),
         (lambda t: t + "B060F01     Number of stages:    1\n", "blockette 60"),
         (lambda t: t.replace("B053F07     A0 normalization factor:               1.0\n", ""), "field 07 missing"),
@@ -234,6 +267,31 @@ def test_stationxml_errors():
     analog = XML_MIN.format(end="").replace("LAPLACE (HERTZ)", "ANALOG NONSENSE")
     with pytest.raises(sr.ResponseParseError, match="PzTransferFunctionType"):
         sr.parse_response(analog)
+    bogus = XML_MIN.format(end="").replace("ISO-8859-1", "bogus").encode("latin-1")
+    with pytest.raises(sr.ResponseParseError, match="unknown encoding"):
+        sr.parse_stationxml(bogus)
+
+
+def test_stationxml_coefficients_ordered_by_number():
+    coefficients = """<Stage number="2"><Coefficients>
+      <InputUnits><Name>V</Name></InputUnits><OutputUnits><Name>COUNTS</Name></OutputUnits>
+      <CfTransferFunctionType>DIGITAL</CfTransferFunctionType>
+      <Numerator number="2">0.2</Numerator><Numerator number="1">0.8</Numerator>
+      <Denominator number="2">0.5</Denominator><Denominator number="1">1.0</Denominator>
+     </Coefficients>
+     <Decimation><InputSampleRate>100</InputSampleRate><Factor>1</Factor><Offset>0</Offset>
+      <Delay>0</Delay><Correction>0</Correction></Decimation>
+     <StageGain><Value>1.0</Value><Frequency>1.0</Frequency></StageGain></Stage>
+   </Response>"""
+    (c,) = sr.parse_response(XML_MIN.format(end="").replace("</Response>", coefficients))
+    iir = c.stage(2).filter
+    assert iir.numerators == [0.8, 0.2] and iir.denominators == [1.0, 0.5]
+
+
+def test_channel_str_shows_times_in_utc():
+    xml = XML_MIN.format(end="").replace('startDate="2010-01-01T00:00:00"', 'startDate="2010-01-01T00:00:00+05:30"')
+    (c,) = sr.parse_response(xml)
+    assert "2009-12-31T18:30:00Z - open" in str(c)
 
 
 def test_parse_response_autodetects_format():
